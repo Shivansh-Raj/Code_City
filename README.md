@@ -83,6 +83,8 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 
 - **Structure panel + color mode**: import cycles (Tarjan SCC over product imports), duplicated blocks (whitespace-insensitive 6-line windows), files with no static importer (entry points and dynamically loaded plugins look like this too, and the panel says so) and hubs.
 
+- **People & hotspots panel + color mode**: per-author footprint, key-person files (one author wrote >= 90% of an important file) and hotspots (change frequency x complexity). Only shown when git history exists.
+
 ## Live updates
 
 A file watcher re-parses only changed files and pushes a diff; existing buildings never move. New files rise, deleted ones crumble, risk glow/lean shifts smoothly, the camera is untouched. (File-level view only.)

@@ -3,7 +3,7 @@
 2. [DONE cycle 1: manifests, lock versions, direct/transitive, unused/undeclared, license from package-lock] TODO: Go/Rust usage, outdated/vulnerable from lock-only data, dependency bridges colored by declared status
 3. [DONE cycle 3: secrets heuristic + redaction] TODO: env var / config key inventory, secrets in git history (never read history contents)
 4. [DONE cycle 4: cycles, orphans, hubs, duplicates] TODO: function-level dead code, god-file label, draw cycle edges on roads
-5. Bus-factor + hotspot overlays
+5. [DONE cycle 5: key-person list, hotspots, hotspot color mode, author footprint] TODO: author aliases merge, per-directory bus factor on the district plate. Bus-factor + hotspot overlays
 6. [PARTIAL cycle 3: infra panel] TODO: draw infra as its own district, compose service graph as roads
 7. tree-sitter grammars for JS/TS/Go/Java/Rust/SQL/shell
 8. Static export (single HTML + JSON), screenshot button
@@ -13,3 +13,5 @@
 12. Weather / time-of-day lighting
 13. Horizon: soften ground/sky seam in low street views
 14. Label collision avoidance at shallow camera angles
+15. HUD consolidation: left column now holds 7 accordions (secrets, people, structure, API, deps, infra, layers); group into tabs 'Insights' to keep the city visible
+16. Search should also index endpoints, deps and secrets-by-file

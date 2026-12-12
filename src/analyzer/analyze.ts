@@ -10,6 +10,7 @@ import { applyRisk } from "../risk.js";
 import { RUNTIME_RULES, scanRuntime, type RuntimeHit } from "./runtime.js";
 import { redact, scanSecrets, SECRET_SCAN_FILE, type SecretHit } from "./secrets.js";
 import { findCycles, findDuplicates, windowHashes, type QualityReport } from "./structure.js";
+import { analyzePeople } from "./people.js";
 import { scanInfra } from "./infra.js";
 import { scanApi, type Endpoint } from "./api.js";
 import { analyzeDeps, type ExternalUse } from "./deps.js";
@@ -398,6 +399,7 @@ export class RepoAnalyzer {
   }
   applyGit(graph, readGit(root, cfg.risk.churnWindowDays));
   applyRisk(graph, cfg);
+  { const pr = analyzePeople(graph); if (pr) graph.meta.people = pr; }
   return graph;
   }
 }

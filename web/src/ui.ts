@@ -15,7 +15,7 @@ export interface UiCtx {
   setColorMode: (m: ColorMode) => void;
   tour: () => void;
 }
-export type ColorMode = "zone" | "owner" | "churn" | "language" | "structure";
+export type ColorMode = "zone" | "owner" | "churn" | "language" | "structure" | "hotspot";
 export interface Filter { lang: string; risk: "all" | "watch" | "high"; recent: number; author: string }
 
 /** The editor link: vscode://file/<abs path>:<line>. Opens the file in VS Code (configurable scheme not needed for the local tool). */
@@ -81,6 +81,22 @@ export function initSecrets(ctx: UiCtx) {
   host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary style="color:#ff8a7a">Secret-looking strings (${list.length})</summary>
     ${list.slice(0, 30).map((i) => `<div class="row" data-go="${esc(i.nodeId)}"><span>${esc(i.nodeId.split("/").slice(-2).join("/"))}:${i.line}</span><i class="k">${esc(i.message.replace(/^secret-looking value \(|\); value not stored$/g, ""))}</i></div>`).join("")}
     <div class="k">heuristic (patterns + entropy). Values are never stored or displayed; rotate any that are real. A file with one is rated high risk.</div></details>`;
+  host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
+}
+
+/** People panel: author footprint, key-person files (bus factor) and hotspots. */
+export function initPeople(ctx: UiCtx) {
+  const host = document.getElementById("people"); if (!host) return;
+  const p = ctx.graph.meta.people;
+  const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  if (!p) { host.innerHTML = ""; return; }
+  const short = (f: string) => f.split("/").slice(-2).join("/");
+  const row = (a: string, b: string, go: string) => `<div class="row" ${go ? `data-go="${esc(go)}"` : ""}><span>${esc(a)}</span><i class="k">${esc(b)}</i></div>`;
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>People &amp; hotspots (${p.authors.length} authors, ${p.keyPerson.length} key-person files)</summary>
+    <h3>Authors</h3>${p.authors.slice(0, 8).map((a) => row(a.name, `${a.commits} commits · owns ${a.filesOwned} files / ${a.slocOwned} SLOC`, "")).join("")}
+    <h3>Key-person files (${p.keyPerson.length})${p.authors.length === 1 || p.keyPerson.every((k) => k.owner === p.keyPerson[0].owner) ? ` · all ${esc(p.keyPerson[0]?.owner ?? "")}` : ""}</h3>${p.keyPerson.slice(0, 8).map((k) => row(short(k.id), `${p.authors.length > 1 ? k.owner + " " : ""}${k.share < 1 ? Math.round(k.share * 100) + "% · " : ""}${k.fanIn} in · cx ${k.complexity}`, k.id)).join("") || '<div class="k">none</div>'}
+    <h3>Hotspots (churn × complexity)</h3>${p.hotspots.slice(0, 8).map((h) => row(short(h.id), `${h.churn} commits × cx ${h.complexity}`, h.id)).join("") || '<div class="k">none</div>'}
+    ${p.notes.map((n) => `<div class="k">${esc(n)}</div>`).join("")}</details>`;
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }
 
@@ -192,7 +208,7 @@ export function initFilters(ctx: UiCtx) {
     <div class="frow">risk ${sel("f-risk", [["all", "all"], ["watch", "watch and above"], ["high", "high and above"]])}</div>
     <div class="frow">changed ${sel("f-recent", [["0", "any time"], ["3", "last 3 days"], ["7", "last 7 days"], ["14", "last 14 days"]])}</div>
     <div class="frow">author ${sel("f-author", [["", "anyone"], ...authors.map((a) => [a, a] as [string, string])])}</div>
-    <div class="frow">color by ${sel("f-color", [["zone", "subsystem / zone"], ["owner", "ownership (top author)"], ["churn", "churn (recent commits)"], ["language", "language"], ["structure", "structure (cycles, duplicates, orphans, hubs)"]])}</div></details>`;
+    <div class="frow">color by ${sel("f-color", [["zone", "subsystem / zone"], ["owner", "ownership (top author)"], ["churn", "churn (recent commits)"], ["language", "language"], ["structure", "structure (cycles, duplicates, orphans, hubs)"], ["hotspot", "hotspots (churn × complexity)"]])}</div></details>`;
   const apply = () => ctx.setFilter({ lang: $<HTMLSelectElement>("f-lang").value, risk: $<HTMLSelectElement>("f-risk").value as Filter["risk"], recent: +$<HTMLSelectElement>("f-recent").value, author: $<HTMLSelectElement>("f-author").value });
   for (const id of ["f-lang", "f-risk", "f-recent", "f-author"]) $(id).onchange = apply;
   $("f-color").onchange = () => ctx.setColorMode($<HTMLSelectElement>("f-color").value as ColorMode);

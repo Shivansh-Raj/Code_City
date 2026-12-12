@@ -13,6 +13,8 @@ export interface Metrics {
   bytes?: number;
   files?: number; // rollup (dirs) or 1
   functions?: number;
+  topOwnerShare?: number; // top author's share of commits (0..1)
+  hotspot?: number; // churn x complexity, normalized 0..1
   cycle?: number; // 1-based id of the import cycle this file belongs to
   orphan?: number; // 1 = no static importer found
   dupLines?: number; // lines in duplicated blocks
@@ -115,6 +117,7 @@ export interface Graph {
     toolReports: Record<string, "used" | "none">;
     risk?: { weightsUsed: Record<string, number>; droppedFactors: string[]; bands: { watch: number; high: number; critical: number } };
     api?: import("./analyzer/api.js").Endpoint[]; // API surface (inbound routes/jobs/CLI, outbound calls) with file:line evidence
+    people?: import("./analyzer/people.js").PeopleReport; // authors, key-person files, hotspots
     quality?: import("./analyzer/structure.js").QualityReport; // import cycles, unreferenced files, hubs, duplicated blocks
     infra?: import("./analyzer/infra.js").InfraItem[]; // Dockerfiles, compose services, CI jobs, k8s kinds, make targets, terraform resources
     deps?: import("./analyzer/deps.js").DepsReport; // declared dependencies (manifests/locks) cross-checked against imports
