@@ -11,3 +11,5 @@
 10. Color-blind palette, reduced motion, keyboard shortcuts, bookmarks
 11. District plain-language summary from real metrics
 12. Weather / time-of-day lighting
+13. Horizon: soften ground/sky seam in low street views
+14. Label collision avoidance at shallow camera angles
