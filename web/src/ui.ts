@@ -182,6 +182,16 @@ export function initSearch(ctx: UiCtx) {
   type Item = { id: string; label: string; sub: string; key: string };
   const items: Item[] = ctx.graph.nodes.filter((n) => !n.id.startsWith("service:") && (n.kind === "file" || n.kind === "dir" || n.kind === "function" || (n.kind === "external" && n.extCategory !== "stdlib")))
     .map((n) => ({ id: n.id, label: n.kind === "function" ? n.name + "()" : n.kind === "external" ? n.name : n.path, sub: n.kind === "function" ? n.path : n.kind, key: (n.name + " " + n.path).toLowerCase() }));
+  // API surface, dependencies and infrastructure are searchable too (all from real analysis)
+  const m = ctx.graph.meta, has = (id: string) => ctx.nodeById.has(id);
+  const seenRoute = new Set<string>();
+  for (const e of m.api ?? []) {
+    const label = e.dir === "in" ? (e.kind === "cli" ? e.path : `${e.method ?? ""} ${e.path}`.trim()) : e.host!;
+    const k = `${e.dir}|${label}|${e.file}`; if (seenRoute.has(k) || (e.kind === "cron" && e.dir === "in")) continue; seenRoute.add(k);
+    items.push({ id: e.file, label, sub: `${e.dir === "in" ? (e.kind === "cli" ? "cli command" : "route") : "calls out"} · ${e.file.split("/").pop()}:${e.line}`, key: label.toLowerCase() });
+  }
+  for (const d of m.deps?.declared ?? []) if (d.direct) items.push({ id: has(`ext:thirdparty:${d.name}`) ? `ext:thirdparty:${d.name}` : d.usedBy[0] ?? d.manifest, label: d.name, sub: `dependency${d.version ? " " + d.version : ""} · ${d.usage === "not-seen" ? "no import seen" : d.scope}`, key: d.name.toLowerCase() });
+  for (const i of m.infra ?? []) items.push({ id: i.file, label: i.name, sub: `${i.kind} · ${i.file.split("/").pop()}:${i.line}`, key: i.name.toLowerCase() });
   const input = $<HTMLInputElement>("search"), box = $("results");
   let cur: Item[] = [];
   const run = () => {

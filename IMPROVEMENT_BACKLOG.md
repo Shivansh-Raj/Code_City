@@ -13,5 +13,5 @@
 12. Weather / time-of-day lighting
 13. Horizon: soften ground/sky seam in low street views
 14. Label collision avoidance at shallow camera angles
-15. HUD consolidation: left column now holds 7 accordions (secrets, people, structure, API, deps, infra, layers); group into tabs 'Insights' to keep the city visible
-16. Search should also index endpoints, deps and secrets-by-file
+15. [DONE cycle 6: insight tabs with count badges] TODO: legend collapses to what is currently shown (onboarding legend first-run overlay)
+16. [DONE cycle 6: search covers routes, hosts, deps, infra; secrets deliberately not indexed]

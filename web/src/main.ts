@@ -418,10 +418,30 @@ function buildCity(graph: Graph, layout: Layout) {
     + `<div style="opacity:.55;margin-top:4px">${isServiceView ? "building = service (own files)" : "building = file"} · height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
 
   $("hud").appendChild($("filters"));
-  for (const id of ["secrets", "people", "quality", "api", "deps", "infra"]) { const dp = document.createElement("div"); dp.id = id; dp.style.marginTop = "6px"; $("hud").appendChild(dp); }
+  const tabs = document.createElement("div"); tabs.id = "tabs"; $("hud").appendChild(tabs);
+  const panes = document.createElement("div"); panes.id = "panes"; $("hud").appendChild(panes);
+  for (const id of ["people", "quality", "api", "deps", "infra", "secrets"]) { const dp = document.createElement("div"); dp.id = id; dp.className = "pane"; panes.appendChild(dp); }
   initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx); initPeople(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
+
+  // ---- insight tabs: one tab per analysis panel, with a count badge; empty panels are hidden -----------------
+  let activeTab = "";
+  const renderTabs = () => {
+    const mt = graph.meta;
+    const defs: [string, string, number, boolean][] = [
+      ["people", "People", mt.people?.keyPerson.length ?? 0, false], ["quality", "Structure", (mt.quality?.cycles.length ?? 0) + (mt.quality?.dups.length ?? 0), false],
+      ["api", "API", (mt.api ?? []).filter((e) => e.dir === "in" && (e.kind === "http" || e.kind === "ws")).length, false],
+      ["deps", "Deps", (mt.deps?.undeclared.length ?? 0) + (mt.deps?.declared.filter((d) => d.direct && d.usage === "not-seen" && d.scope !== "dev").length ?? 0), false],
+      ["infra", "Infra", mt.infra?.length ?? 0, false], ["secrets", "Secrets", graph.issues.filter((i) => i.source === "secret").length, true],
+    ];
+    const present = defs.filter(([id]) => $(id).innerHTML.trim() !== "");
+    if (!present.some(([id]) => id === activeTab)) activeTab = "";
+    $("tabs").innerHTML = present.map(([id, label, n, danger]) => `<button data-tab="${id}" class="${id === activeTab ? "on" : ""}${danger && n ? " danger" : ""}">${label}${n ? ` <b>${n}</b>` : ""}</button>`).join("");
+    $("tabs").querySelectorAll<HTMLElement>("button").forEach((b) => (b.onclick = () => { activeTab = activeTab === b.dataset.tab ? "" : b.dataset.tab!; renderTabs(); }));
+    for (const [id] of defs) { const pane = $(id); pane.style.display = id === activeTab ? "block" : "none"; const d = pane.querySelector("details"); if (d) d.open = true; }
+  };
+  renderTabs();
 
   // ---- live updates over WebSocket (file-level view) ---------------------------------------------------------
   const toast = (html: string, cls = "") => {
@@ -455,7 +475,7 @@ function buildCity(graph: Graph, layout: Layout) {
     if (districtsDirty) rebuildDistricts();
     rebuildConn(); placeBuildings(); rebuildFx();
     // keep the panels consistent with the new data
-    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx); initPeople(ctx); rebuildGates();
+    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx); initPeople(ctx); renderTabs(); rebuildGates();
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
     for (const n of u.notes.slice(0, 4)) {

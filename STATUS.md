@@ -5,7 +5,7 @@ Read this first after any context loss.
 M1–M7 (analyzer, layout, risk, renderer, interaction, live updates). See CODE_CITY_PLAN.md progress log.
 
 ## In progress
-Part 1 complete (M7 close-out, M8, CLI, README+demo, final visual review). Part 2 loop: cycle 1 (dependency manifests) DONE; cycle 2 (API surface) DONE; cycle 3 (secrets + infra panel) DONE; cycle 4 (structure) DONE; cycle 5 (people/hotspots) DONE; cycle 6 = HUD consolidation (tabs) + search over endpoints/deps.
+Part 1 complete (M7 close-out, M8, CLI, README+demo, final visual review). Part 2 loop: cycle 1 (dependency manifests) DONE; cycle 2 (API surface) DONE; cycle 3 (secrets + infra panel) DONE; cycle 4 (structure) DONE; cycle 5 (people/hotspots) DONE; cycle 6 (insight tabs + search) DONE; cycle 7 = static export (single HTML + JSON) and screenshot button.
 
 ## Next
 1. M8 perf (synthetic 5k files) -> PERF_LOG.md
