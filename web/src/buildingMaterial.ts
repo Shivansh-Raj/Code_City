@@ -1,3 +1,4 @@
+import { riskPalette } from "./palette";
 import * as THREE from "three";
 
 /**
@@ -8,10 +9,10 @@ import * as THREE from "three";
  *  - optional risk heat-map layer.
  * Per-instance attributes: aInfo(p_lit, risk01, seed, 0), aDmg(dead, flicker), aGrid(colsX, colsZ, floors), aDim(w, h, d).
  */
-export interface BuildingUniforms { uTime: { value: number }; uHeat: { value: number }; uSway: { value: number }; uWindows: { value: number } }
+export interface BuildingUniforms { uTime: { value: number }; uHeat: { value: number }; uSway: { value: number }; uWindows: { value: number }; uWatch: { value: THREE.Color }; uHigh: { value: THREE.Color } }
 
 export function makeBuildingMaterial(): { material: THREE.MeshStandardMaterial; uniforms: BuildingUniforms } {
-  const uniforms: BuildingUniforms = { uTime: { value: 0 }, uHeat: { value: 0 }, uSway: { value: 1 }, uWindows: { value: 1 } };
+  const uniforms: BuildingUniforms = { uTime: { value: 0 }, uHeat: { value: 0 }, uSway: { value: 1 }, uWindows: { value: 1 }, uWatch: riskPalette.uWatch, uHigh: riskPalette.uHigh };
   const material = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.2 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -27,13 +28,13 @@ export function makeBuildingMaterial(): { material: THREE.MeshStandardMaterial; 
         transformed.x += ang * position.y * aDim.y / aDim.x;`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
-        uniform float uTime; uniform float uHeat; uniform float uWindows;
+        uniform float uTime; uniform float uHeat; uniform float uWindows; uniform vec3 uWatch; uniform vec3 uHigh;
         varying vec3 vOP; varying vec3 vON; varying vec4 vInfo; varying vec2 vDmg; varying vec3 vGrid;
         float hash3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         vec3 heatColor(float r){
-          vec3 c = mix(vec3(0.10,0.45,0.55), vec3(1.0,0.62,0.10), smoothstep(0.30, 0.45, r));
-          c = mix(c, vec3(1.0,0.28,0.08), smoothstep(0.55, 0.70, r));
-          return mix(c, vec3(1.0,0.05,0.10), smoothstep(0.78, 0.92, r));
+          vec3 c = mix(vec3(0.10,0.45,0.55), uWatch, smoothstep(0.30, 0.45, r));
+          c = mix(c, mix(uWatch, uHigh, 0.6), smoothstep(0.55, 0.70, r));
+          return mix(c, uHigh, smoothstep(0.78, 0.92, r));
         }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, heatColor(vInfo.y) * 0.85, uHeat);`)
@@ -54,8 +55,8 @@ export function makeBuildingMaterial(): { material: THREE.MeshStandardMaterial; 
             if (inWin) {
               vec3 cool = mix(vColor.rgb / max(max(vColor.r, vColor.g), max(vColor.b, 0.001)), vec3(1.0), 0.55);
               if (h1 < vInfo.x) {
-                vec3 col = mix(cool, vec3(1.0, 0.60, 0.12), smoothstep(0.33, 0.50, vInfo.y));
-                col = mix(col, vec3(1.0, 0.16, 0.10), smoothstep(0.58, 0.80, vInfo.y));
+                vec3 col = mix(cool, uWatch, smoothstep(0.33, 0.50, vInfo.y));
+                col = mix(col, uHigh, smoothstep(0.58, 0.80, vInfo.y));
                 float inten = 1.15 + 0.6 * h2;
                 if (h2 < vDmg.x) inten = 0.0;                                            // broken (dead) window
                 else if (h2 < vDmg.x + vDmg.y) inten *= step(0.5, sin(uTime * (8.0 + h1 * 9.0) + h1 * 40.0)); // flickering

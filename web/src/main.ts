@@ -4,7 +4,7 @@ import type { Graph, GraphNode } from "../../src/types";
 import type { Layout, LayoutEntry } from "../../src/layout/layout";
 import type { LiveUpdate } from "../../src/live/live";
 import { applyGraphDiff } from "../../src/live/diff";
-import { EXT_COLORS, SERVICE_HUES, nodeColor, zoneColors } from "./palette";
+import { EXT_COLORS, SERVICE_HUES, nodeColor, zoneColors, riskPalette, setColorBlindSafe } from "./palette";
 import { makeBuildingMaterial, windowGrid } from "./buildingMaterial";
 import { makeComposer, makeMotes, makeSky } from "./effects";
 import { buildConnections } from "./roads";
@@ -169,9 +169,9 @@ function buildCity(graph: Graph, layout: Layout) {
       aDim.setXYZ(i, w, h, d);
       ec.set(base).lerp(new THREE.Color("#ffffff"), 0.4).multiplyScalar(on ? 1.1 : 0.25);
       // risk tint on the neon outline: watch = faint amber, high = strong amber, critical = red (amber/red are reserved for risk)
-      if (risk * 100 >= bands.critical) ec.lerp(new THREE.Color("#ff2a1a"), 0.95).multiplyScalar(1.6);
-      else if (risk * 100 >= bands.high) ec.lerp(new THREE.Color("#ff6a1a"), 0.9).multiplyScalar(1.5);
-      else if (risk * 100 >= bands.watch) ec.lerp(new THREE.Color("#ffb020"), 0.35);
+      if (risk * 100 >= bands.critical) ec.lerp(new THREE.Color(riskPalette.edge.critical), 0.95).multiplyScalar(1.6);
+      else if (risk * 100 >= bands.high) ec.lerp(new THREE.Color(riskPalette.edge.high), 0.9).multiplyScalar(1.5);
+      else if (risk * 100 >= bands.watch) ec.lerp(new THREE.Color(riskPalette.edge.watch), 0.35);
       if (s.flash < -0.02) ec.lerp(new THREE.Color("#ff2a1a"), -s.flash);
       pushEdges(x, 0.1, z, w, h, d, ec);
       if (full && !s.dying) {
@@ -320,11 +320,16 @@ function buildCity(graph: Graph, layout: Layout) {
     tip.innerHTML = pick === "b" ? tipHtml(nodeById.get(bid!)!, issueScore) : chipHtml(graph, layout, conn.chipIds[chip!.instanceId!]);
   });
 
+  // ---- preferences (persisted): color-blind-safe risk colors, reduced motion ---------------------------------
+  const prefs: { cb: boolean; calm: boolean } = { cb: false, calm: matchMedia("(prefers-reduced-motion: reduce)").matches };
+  try { Object.assign(prefs, JSON.parse(localStorage.getItem("cc:prefs") ?? "{}")); } catch { /* ignore corrupt prefs */ }
+  const savePrefs = () => { try { localStorage.setItem("cc:prefs", JSON.stringify(prefs)); } catch { /* private mode */ } };
+
   // ---- camera animation, selection, UI --------------------------------------------------------
   let anim: { t0: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; s0: THREE.Vector3; s1: THREE.Vector3 } | null = null;
   const flyTo = (target: THREE.Vector3, dist: number) => {
     const dir = new THREE.Vector3(-0.45, 0.55, 0.85).normalize();
-    anim = { t0: performance.now(), dur: 950, p0: camera.position.clone(), p1: target.clone().add(dir.multiplyScalar(dist)), s0: controls.target.clone(), s1: target.clone() };
+    anim = { t0: performance.now(), dur: prefs.calm ? 1 : 950, p0: camera.position.clone(), p1: target.clone().add(dir.multiplyScalar(dist)), s0: controls.target.clone(), s1: target.clone() };
   };
   const resolve = (id: string) => {
     let n = nodeById.get(id);
@@ -389,7 +394,7 @@ function buildCity(graph: Graph, layout: Layout) {
     <button id="shot" title="save the current view as a PNG" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">📷 save PNG</button>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
-      ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false]]
+      ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false], ["l-cb", "color-blind-safe risk colors", false], ["l-calm", "reduced motion", false]]
       .map(([id, t, on]) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${t}</label>`).join("")}</details>`;
   const renderStats = () => {
     const nHigh = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk && n.risk.level !== "healthy" && n.risk.level !== "watch").length;
@@ -412,16 +417,18 @@ function buildCity(graph: Graph, layout: Layout) {
     damage: (v: boolean) => (fx.visible = v), gates: (v: boolean) => (gateGroup.visible = v), heat: (v: boolean) => (bU.uHeat.value = v ? 1 : 0),
     arch: (v: boolean) => { archiveVisible = v; const a = districtGroup.getObjectByName("archive"); if (a) a.visible = v; },
     cx: (v: boolean) => { heightMode = v ? "complexity" : "sloc"; for (const s of slots) if (s.id !== null) s.curH = heightOf(s.e); placeBuildings(); rebuildFx(); rebuildGates(); },
+    cb: (v: boolean) => { prefs.cb = v; savePrefs(); setColorBlindSafe(v); placeBuildings(); rebuildFx(); },
+    calm: (v: boolean) => { prefs.calm = v; savePrefs(); bU.uSway.value = v ? 0 : 1; motes.visible = !v; },
     low: (v: boolean) => { bloomOn = !v; bU.uSway.value = v ? 0 : 1; motes.visible = !v; renderer.setPixelRatio(v ? 1 : Math.min(devicePixelRatio, 2)); resize(); },
   };
   on("l-roads", api.roads); on("l-tests", api.tests); on("l-aux", api.aux); on("l-bridges", api.bridges); on("l-std", api.std); on("l-island", api.island);
-  on("l-damage", api.damage); on("l-gates", api.gates); on("l-heat", api.heat); on("l-arch", api.arch); on("l-cx", api.cx); on("l-low", api.low);
+  on("l-cb", api.cb); on("l-calm", api.calm); on("l-damage", api.damage); on("l-gates", api.gates); on("l-heat", api.heat); on("l-arch", api.arch); on("l-cx", api.cx); on("l-low", api.low);
 
   const svc = m.services.map((s, i) => `<div><i style="background:${SERVICE_HUES[i % SERVICE_HUES.length]}"></i>${s}</div>`).join("");
   $("legend").innerHTML = `<details open><summary>Legend</summary><b>Product subsystems</b>${svc}<b style="display:block;margin-top:6px">Other zones</b>`
     + m.zones.filter((z) => z.files > 0 && z.role !== "product").map((z) => `<div><i style="background:${colors.get(z.id)}"></i>${z.id} <span style="opacity:.5">${z.role}</span></div>`).join("")
     + `<b style="display:block;margin-top:6px">Outer island</b><div><i style="background:${EXT_COLORS.system}"></i>runtime systems (inferred)</div><div><i style="background:${EXT_COLORS.thirdparty}"></i>third-party packages</div>`
-    + `<b style="display:block;margin-top:6px">Risk &amp; damage</b><div><i style="background:#ffa01f"></i>amber windows = watch</div><div><i style="background:#ff2a1a"></i>red windows, lean, beacon = high</div><div><i style="background:#555c70"></i>dark/flickering windows, smoke, sparks = issues</div>`
+    + `<b style="display:block;margin-top:6px">Risk &amp; damage</b><div><i style="background:var(--watch,#ffa01f)"></i>amber windows = watch</div><div><i style="background:var(--high,#ff2a1a)"></i>red windows, lean, beacon = high</div><div><i style="background:#555c70"></i>dark/flickering windows, smoke, sparks = issues</div>`
     + `<b style="display:block;margin-top:6px">API surface</b><div><i style="background:#3dffb0"></i>green halo over the roof = exposes HTTP/WS routes</div><b style="display:block;margin-top:6px">Structure color mode</b><div><i style="background:#ff4fd8"></i>import cycle</div><div><i style="background:#9b6bff"></i>duplicated block</div><div><i style="background:#c8d0e0"></i>no static importer</div><div><i style="background:#2ee6d6"></i>hub (fan-in+out ≥ 12)</div><b style="display:block;margin-top:6px">Hotspot color mode</b><div><i style="background:#ff4fd8"></i>frequently changed AND complex</div><b style="display:block;margin-top:6px">Live changes</b><div><i style="background:#5fd4ff"></i>cyan pulse = new / edited file</div><div><i style="background:#ff4030"></i>red pulse + crumble = deleted file</div>`
     + `<div style="opacity:.55;margin-top:4px">${isServiceView ? "building = service (own files)" : "building = file"} · height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
 
@@ -432,6 +439,52 @@ function buildCity(graph: Graph, layout: Layout) {
   initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx); initPeople(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
+
+  $<HTMLInputElement>("l-cb").checked = prefs.cb; $<HTMLInputElement>("l-calm").checked = prefs.calm;
+  setColorBlindSafe(prefs.cb); if (prefs.cb) { placeBuildings(); rebuildFx(); }
+  if (prefs.calm) { bU.uSway.value = 0; motes.visible = false; }
+
+  // ---- camera bookmarks (saved per repo in localStorage) -----------------------------------------------------
+  type BM = { name: string; p: number[]; t: number[] };
+  const bmKey = `cc:bm:${graph.meta.repo}`;
+  let bms: BM[] = []; try { bms = JSON.parse(localStorage.getItem(bmKey) ?? "[]"); } catch { bms = []; }
+  const bmHost = document.createElement("div"); bmHost.id = "bms"; $("hud").insertBefore(bmHost, $("hud").querySelector("details"));
+  const flyToView = (b: BM) => { anim = { t0: performance.now(), dur: prefs.calm ? 1 : 900, p0: camera.position.clone(), p1: new THREE.Vector3(...b.p), s0: controls.target.clone(), s1: new THREE.Vector3(...b.t) }; };
+  const renderBms = () => {
+    bmHost.innerHTML = `<button id="bm-add" title="save the current camera view (B)">★ save view</button>` + bms.map((b, i) => `<span class="bm"><a href="#" data-bm="${i}" title="go to view ${i + 1}">${i + 1}. ${b.name}</a><u data-del="${i}" title="delete">×</u></span>`).join("");
+    $("bm-add").onclick = addBm;
+    bmHost.querySelectorAll<HTMLElement>("[data-bm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); flyToView(bms[+a.dataset.bm!]); }));
+    bmHost.querySelectorAll<HTMLElement>("[data-del]").forEach((u) => (u.onclick = () => { bms.splice(+u.dataset.del!, 1); saveBms(); renderBms(); }));
+  };
+  const saveBms = () => { try { localStorage.setItem(bmKey, JSON.stringify(bms)); } catch { /* private mode */ } };
+  const addBm = () => { bms.push({ name: selected ? selected.split("/").pop()! : `view ${bms.length + 1}`, p: camera.position.toArray(), t: controls.target.toArray() }); bms = bms.slice(-9); saveBms(); renderBms(); toast(`★ view saved (${bms.length})`); };
+  renderBms();
+
+  // ---- keyboard shortcuts + help ----------------------------------------------------------------------------
+  const help = document.createElement("div"); help.id = "help"; help.className = "panel"; help.style.display = "none";
+  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
+  document.body.appendChild(help); help.onclick = () => (help.style.display = "none");
+  const home = { p: camera.position.clone(), t: controls.target.clone() };
+  const modes: ColorMode[] = ["zone", "owner", "churn", "language", "structure", "hotspot"];
+  let modeIdx = 0;
+  const toggleBox = (id: string) => { const el = $<HTMLInputElement>(id); el.checked = !el.checked; el.dispatchEvent(new Event("change")); };
+  addEventListener("keydown", (e) => {
+    const tag = (document.activeElement?.tagName ?? "").toLowerCase();
+    if (tag === "input" || tag === "select" || tag === "textarea" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "?") help.style.display = help.style.display === "none" ? "block" : "none";
+    else if (k === "escape") help.style.display = "none";
+    else if (k === "r") flyToView({ name: "", p: home.p.toArray(), t: home.t.toArray() });
+    else if (k === "b") addBm();
+    else if (k >= "1" && k <= "9" && bms[+k - 1]) flyToView(bms[+k - 1]);
+    else if (k === "h") toggleBox("l-heat");
+    else if (k === "d") toggleBox("l-damage");
+    else if (k === "g") toggleBox("l-gates");
+    else if (k === "m") toggleBox("l-calm");
+    else if (k === "t") document.getElementById("ttbtn")?.click();
+    else if (k === "c") { modeIdx = (modeIdx + 1) % modes.length; ctx.setColorMode(modes[modeIdx]); const sel = document.getElementById("f-color") as HTMLSelectElement | null; if (sel) sel.value = modes[modeIdx]; toast(`color: ${modes[modeIdx]}`); }
+  });
+  setTimeout(() => { if (!localStorage.getItem("cc:hint")) { toast("press <b>?</b> for keyboard shortcuts"); try { localStorage.setItem("cc:hint", "1"); } catch { /* ignore */ } } }, 2500);
 
   // ---- insight tabs: one tab per analysis panel, with a count badge; empty panels are hidden -----------------
   let activeTab = "";
@@ -563,7 +616,7 @@ function buildCity(graph: Graph, layout: Layout) {
   addEventListener("resize", resize); resize();
   const clock = new THREE.Clock(); let frame = 0, last = 0;
   renderer.setAnimationLoop(() => {
-    const t = clock.getElapsedTime(), dt = Math.min(0.1, t - last); last = t; uTime.value = t;
+    const t = clock.getElapsedTime(), dt = Math.min(0.1, t - last); last = t; uTime.value = prefs.calm ? 0 : t;
     if (anim) { const k = Math.min(1, (performance.now() - anim.t0) / anim.dur), e = easeInOut(k); camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.s0, anim.s1, e); if (k >= 1) anim = null; }
     stepAnim(dt);
     controls.update(); if ((frame++ & 7) === 0) drawMap();

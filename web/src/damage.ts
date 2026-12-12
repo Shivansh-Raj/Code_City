@@ -1,3 +1,4 @@
+import { riskPalette } from "./palette";
 import * as THREE from "three";
 
 export interface Emitter { x: number; y: number; z: number; sev: number }
@@ -16,7 +17,7 @@ export function makeDamage(emitters: Emitter[], uTime: { value: number }): { smo
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     const smoke = kind === "smoke";
     return new THREE.Points(g, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: smoke ? THREE.NormalBlending : THREE.AdditiveBlending, uniforms: { uTime },
+      transparent: true, depthWrite: false, blending: smoke ? THREE.NormalBlending : THREE.AdditiveBlending, uniforms: { uTime, uWatch: riskPalette.uWatch, uHigh: riskPalette.uHigh },
       vertexShader: smoke ? `attribute vec3 aBase; attribute vec2 aSeed; uniform float uTime; varying float vA;
         void main(){ float t = fract(uTime*0.10 + aSeed.x); vec3 p = aBase + vec3(sin(aSeed.x*40.0 + t*3.0)*1.4*t, t*7.0, cos(aSeed.x*31.0 + t*2.0)*1.4*t);
           vec4 mv = modelViewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = (3.0 + t*10.0) * (200.0 / -mv.z); vA = (1.0 - t) * (0.10 + 0.22*aSeed.y); }`
@@ -42,7 +43,7 @@ export function makeBeacons(beacons: Beacon[], uTime: { value: number }): THREE.
     vertexShader: `attribute vec3 aBase; attribute vec2 aInfo; uniform float uTime; varying float vP; varying float vR;
       void main(){ vP = 0.5 + 0.5*sin(uTime*(2.0 + aInfo.x*3.0) + aInfo.y*6.28); vR = aInfo.x;
         vec4 mv = modelViewMatrix*vec4(aBase + vec3(0.0,0.8,0.0),1.0); gl_Position = projectionMatrix*mv; gl_PointSize = (4.5 + 4.0*vP) * (200.0 / -mv.z); }`,
-    fragmentShader: `varying float vP; varying float vR; void main(){ float d = length(gl_PointCoord-0.5); if(d>0.5) discard;
-      vec3 c = mix(vec3(3.0,1.7,0.3), vec3(3.2,0.3,0.2), smoothstep(0.7,0.85,vR)); gl_FragColor = vec4(c, (0.35+0.65*vP)*(1.0-d*2.0)); }`,
+    fragmentShader: `uniform vec3 uWatch; uniform vec3 uHigh; varying float vP; varying float vR; void main(){ float d = length(gl_PointCoord-0.5); if(d>0.5) discard;
+      vec3 c = 3.0 * mix(uWatch, uHigh, smoothstep(0.7,0.85,vR)); gl_FragColor = vec4(c, (0.35+0.65*vP)*(1.0-d*2.0)); }`,
   }));
 }

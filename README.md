@@ -86,6 +86,10 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 
 - **People & hotspots panel + color mode**: per-author footprint, key-person files (one author wrote >= 90% of an important file) and hotspots (change frequency x complexity). Only shown when git history exists.
 
+## Accessibility and shortcuts
+
+Layers → **color-blind-safe risk colors** (yellow / hot pink instead of amber / red; risk is also encoded by lean, beacons and numbers) and **reduced motion** (on by default when the OS asks for it: no sway, drifting particles or animated camera). Preferences, and **★ saved camera views** (per repo), persist in localStorage. Press **?** for shortcuts: `/` search, `R` reset view, `B` save view, `1-9` jump to a saved view, `H` heat-map, `D` damage, `G` gates, `C` cycle color mode, `T` time travel, `M` reduced motion.
+
 ## Time travel
 
 HUD → **⏱ time travel** scrubs through up to 24 sampled commits (first-parent history). The server checks them out one by one in a **throwaway local clone** under `.cache/` (hooks disabled, nothing executed, the original repo is never touched), analyzes each, and sends forward/backward diffs. Buildings keep their positions, so scrubbing shows files rising and crumbling as history unfolds; "now" returns to the live city (live updates are held back while you are in the past). Needs git history; not available in static exports. For the 118-commit demo repo it takes about 26 s to prepare and moves ~15 MB.

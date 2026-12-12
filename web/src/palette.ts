@@ -24,3 +24,18 @@ export function nodeColor(n: GraphNode, g: Graph, zc: Map<string, string>): stri
   }
   return zc.get(n.zone ?? "") ?? "#64748b";
 }
+
+/** Risk colors are shared GPU uniforms so one switch recolors windows, heat-map, beacons and outlines. Amber/red are reserved for risk. */
+import * as THREE_ from "three";
+export const riskPalette = {
+  uWatch: { value: new THREE_.Color(1.0, 0.60, 0.12) }, uHigh: { value: new THREE_.Color(1.0, 0.16, 0.10) },
+  css: { watch: "#ffa01f", high: "#ff2a1a" }, edge: { watch: "#ffb020", high: "#ff6a1a", critical: "#ff2a1a" },
+};
+/** Okabe-Ito-based pair that stays distinguishable with red-green color blindness (risk is also shown by lean, beacons and numbers). */
+export function setColorBlindSafe(on: boolean) {
+  const w = on ? "#f0e442" : "#ff9a1f", h = on ? "#ff3fa4" : "#ff2a1a";
+  riskPalette.uWatch.value.set(w); riskPalette.uHigh.value.set(h);
+  riskPalette.css = { watch: on ? "#f0e442" : "#ffa01f", high: on ? "#ff3fa4" : "#ff2a1a" };
+  riskPalette.edge = on ? { watch: "#f0e442", high: "#ff3fa4", critical: "#ff3fa4" } : { watch: "#ffb020", high: "#ff6a1a", critical: "#ff2a1a" };
+  document.documentElement.style.setProperty("--watch", riskPalette.css.watch); document.documentElement.style.setProperty("--high", riskPalette.css.high);
+}
