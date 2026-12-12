@@ -9,6 +9,7 @@ import { applyGit, readGit } from "./git.js";
 import { applyRisk } from "../risk.js";
 import { RUNTIME_RULES, scanRuntime, type RuntimeHit } from "./runtime.js";
 import { redact, scanSecrets, SECRET_SCAN_FILE, type SecretHit } from "./secrets.js";
+import { findCycles, findDuplicates, windowHashes, type QualityReport } from "./structure.js";
 import { scanInfra } from "./infra.js";
 import { scanApi, type Endpoint } from "./api.js";
 import { analyzeDeps, type ExternalUse } from "./deps.js";
@@ -79,7 +80,7 @@ export function detectServices(
 export interface Parsed {
   rel: string; lang: string | null; archive: boolean; bytes: number; mtimeMs: number; loc?: number; sloc?: number;
   quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>;
-  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; secrets?: SecretHit[]; unparsable?: string;
+  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; secrets?: SecretHit[]; windows?: { h: number; line: number }[]; unparsable?: string;
 }
 
 /**
@@ -146,6 +147,7 @@ export class RepoAnalyzer {
         }
         if (!p.archive) { p.runtime = scanRuntime(readText()); p.api = scanApi(readText(), rel, lang); }
         if ((!p.archive || SECRET_SCAN_FILE.test(rel)) && st.size <= 1_000_000) p.secrets = scanSecrets(readText());
+        if (!p.archive && lang && st.size <= 400_000) p.windows = windowHashes(readText());
       } catch (e) { p.unparsable = `read failed: ${(e as Error).message}`; }
       this.cache.set(rel, p);
     }
@@ -318,6 +320,23 @@ export class RepoAnalyzer {
     n.metrics.fanIn = fanIn.get(n.id)?.size ?? 0; n.metrics.fanOut = fanOut.get(n.id)?.size ?? 0; n.metrics.extFanOut = ext.get(n.id)?.size ?? 0;
   }
 
+  // ---- structural quality: cycles, unreferenced files, hubs, duplicates (product code) ---------------------------
+  const productFiles = [...nodes.values()].filter((n) => n.kind === "file" && !n.archive && n.role === "product");
+  const productIds = new Set(productFiles.map((n) => n.id));
+  const cycles = findCycles(productFiles.map((n) => n.id), [...edges.values()].filter((e) => e.kind === "import" && productIds.has(e.from) && productIds.has(e.to)).map((e) => [e.from, e.to]));
+  cycles.forEach((c, i) => c.forEach((id) => { nodes.get(id)!.metrics.cycle = i + 1; }));
+  const entryFiles = new Set(apiAll.filter((e) => e.dir === "in" && e.kind === "cli").map((e) => e.file));
+  const orphans = productFiles.filter((n) => (n.metrics.fanIn ?? 0) === 0 && !/(^|\/)(__init__|__main__|conftest|setup|manage|wsgi|asgi)\.py$|(^|\/)index\.(ts|js|tsx|jsx|mjs)$/.test(n.id) && !entryFiles.has(n.id) && (n.metrics.sloc ?? 0) > 0).map((n) => n.id);
+  orphans.forEach((id) => { nodes.get(id)!.metrics.orphan = 1; });
+  const hubs = productFiles.map((n) => ({ id: n.id, fanIn: n.metrics.fanIn ?? 0, fanOut: n.metrics.fanOut ?? 0 })).filter((h) => h.fanIn + h.fanOut >= 12).sort((a, b) => b.fanIn + b.fanOut - (a.fanIn + a.fanOut) || a.id.localeCompare(b.id)).slice(0, 25);
+  const wins = new Map<string, { h: number; line: number }[]>();
+  for (const p of parsed) if (p.windows && productIds.has(p.rel)) wins.set(p.rel, p.windows);
+  const dups = findDuplicates(wins);
+  const dupLines = new Map<string, number>();
+  for (const d of dups) { dupLines.set(d.a, (dupLines.get(d.a) ?? 0) + d.lines); dupLines.set(d.b, (dupLines.get(d.b) ?? 0) + d.lines); }
+  for (const [id, n] of dupLines) { const f = nodes.get(id)!; f.metrics.dupLines = Math.min(n, f.metrics.sloc ?? n); }
+  const qualityReport: QualityReport = { cycles, orphans, hubs, dups, notes: ["orphan = no static importer found; entry points, scripts and plugins loaded dynamically also look like this", `duplicates = runs of >= 2 overlapping ${6}-line windows (whitespace-insensitive)`] };
+
   // ---- rollups: dirs and repo ----------------------------------------------------------
   const rollup = (n: GraphNode, f: GraphNode) => {
     const a = n.metrics, b = f.metrics;
@@ -373,6 +392,7 @@ export class RepoAnalyzer {
     // local modules found by sys.path tricks (not resolvable as imports) are not packages: any .py file or directory name
     const firstParty = new Set<string>();
     for (const f of codeFiles) for (const seg of f.replace(/\.py$/, "").split("/")) firstParty.add(seg);
+    graph.meta.quality = qualityReport;
     graph.meta.infra = scanInfra(root, parsed.map((p) => p.rel)).slice(0, 2000);
     graph.meta.deps = analyzeDeps(root, parsed.map((p) => p.rel), uses, zoneOf, firstParty);
   }

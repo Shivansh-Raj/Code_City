@@ -15,7 +15,7 @@ export interface UiCtx {
   setColorMode: (m: ColorMode) => void;
   tour: () => void;
 }
-export type ColorMode = "zone" | "owner" | "churn" | "language";
+export type ColorMode = "zone" | "owner" | "churn" | "language" | "structure";
 export interface Filter { lang: string; risk: "all" | "watch" | "high"; recent: number; author: string }
 
 /** The editor link: vscode://file/<abs path>:<line>. Opens the file in VS Code (configurable scheme not needed for the local tool). */
@@ -82,6 +82,23 @@ export function initSecrets(ctx: UiCtx) {
     ${list.slice(0, 30).map((i) => `<div class="row" data-go="${esc(i.nodeId)}"><span>${esc(i.nodeId.split("/").slice(-2).join("/"))}:${i.line}</span><i class="k">${esc(i.message.replace(/^secret-looking value \(|\); value not stored$/g, ""))}</i></div>`).join("")}
     <div class="k">heuristic (patterns + entropy). Values are never stored or displayed; rotate any that are real. A file with one is rated high risk.</div></details>`;
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
+}
+
+/** Structure panel: import cycles, duplicated blocks, unreferenced files, hubs. */
+export function initQuality(ctx: UiCtx) {
+  const host = document.getElementById("quality"); if (!host) return;
+  const q = ctx.graph.meta.quality;
+  const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  if (!q) { host.innerHTML = ""; return; }
+  const short = (f: string) => f.split("/").slice(-2).join("/");
+  const row = (a: string, b: string, go: string) => `<div class="row" data-go="${esc(go)}"><span>${esc(a)}</span><i class="k">${esc(b)}</i></div>`;
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Structure (${q.cycles.length} cycles, ${q.dups.length} duplicates, ${q.orphans.length} unreferenced)</summary>
+    <h3>Import cycles (${q.cycles.length})</h3>${q.cycles.slice(0, 8).map((c) => row(c.slice(0, 3).map(short).join(" ⇄ ") + (c.length > 3 ? " …" : ""), `${c.length} files`, c[0])).join("") || '<div class="k">none</div>'}
+    <h3>Duplicated blocks (${q.dups.length})</h3>${q.dups.slice(0, 8).map((d) => row(`${short(d.a)}:${d.aLine} ≈ ${short(d.b)}:${d.bLine}`, `${d.lines} lines`, d.a)).join("") || '<div class="k">none</div>'}
+    <h3>Hubs (fan-in / fan-out)</h3>${q.hubs.slice(0, 6).map((h) => row(short(h.id), `${h.fanIn} in · ${h.fanOut} out`, h.id)).join("") || '<div class="k">none</div>'}
+    <h3>No static importer (${q.orphans.length})</h3><div class="k">${q.orphans.slice(0, 10).map((o) => `<a href="#" data-go="${esc(o)}">${esc(short(o))}</a>`).join(" · ")}</div>
+    ${q.notes.map((n) => `<div class="k">${esc(n)}</div>`).join("")}</details>`;
+  host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = (ev) => { ev.preventDefault(); ctx.go(e.dataset.go!); }));
 }
 
 /** Infrastructure panel: Dockerfiles, compose services, CI jobs/schedules, k8s kinds, make targets, terraform resources. */
@@ -175,7 +192,7 @@ export function initFilters(ctx: UiCtx) {
     <div class="frow">risk ${sel("f-risk", [["all", "all"], ["watch", "watch and above"], ["high", "high and above"]])}</div>
     <div class="frow">changed ${sel("f-recent", [["0", "any time"], ["3", "last 3 days"], ["7", "last 7 days"], ["14", "last 14 days"]])}</div>
     <div class="frow">author ${sel("f-author", [["", "anyone"], ...authors.map((a) => [a, a] as [string, string])])}</div>
-    <div class="frow">color by ${sel("f-color", [["zone", "subsystem / zone"], ["owner", "ownership (top author)"], ["churn", "churn (recent commits)"], ["language", "language"]])}</div></details>`;
+    <div class="frow">color by ${sel("f-color", [["zone", "subsystem / zone"], ["owner", "ownership (top author)"], ["churn", "churn (recent commits)"], ["language", "language"], ["structure", "structure (cycles, duplicates, orphans, hubs)"]])}</div></details>`;
   const apply = () => ctx.setFilter({ lang: $<HTMLSelectElement>("f-lang").value, risk: $<HTMLSelectElement>("f-risk").value as Filter["risk"], recent: +$<HTMLSelectElement>("f-recent").value, author: $<HTMLSelectElement>("f-author").value });
   for (const id of ["f-lang", "f-risk", "f-recent", "f-author"]) $(id).onchange = apply;
   $("f-color").onchange = () => ctx.setColorMode($<HTMLSelectElement>("f-color").value as ColorMode);

@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { findCycles, findDuplicates, windowHashes } from "../src/analyzer/structure.js";
+import { RepoAnalyzer } from "../src/analyzer/analyze.js";
+import { makeRepo, rm } from "./helpers.js";
+
+describe("structural quality", () => {
+  it("tarjan finds cycles and self-imports, not DAG edges; deep chains do not overflow", () => {
+    expect(findCycles(["a", "b", "c", "d"], [["a", "b"], ["b", "c"], ["c", "a"], ["c", "d"]])).toEqual([["a", "b", "c"]]);
+    expect(findCycles(["a"], [["a", "a"]])).toEqual([["a"]]);
+    const N = 30000, nodes = Array.from({ length: N }, (_, i) => `n${i}`);
+    expect(findCycles(nodes, nodes.slice(1).map((n, i) => [`n${i}`, n] as [string, string]))).toEqual([]);
+  });
+
+  it("duplicates are whitespace-insensitive and ignore imports/comments; short coincidences are not reported", () => {
+    const body = Array.from({ length: 12 }, (_, i) => `    value_${i} = compute(${i}) + offset_${i}`).join("\n");
+    const A = `import os\n# c\ndef f():\n${body}\n`, B = `from x import y\ndef g():\n${body.replace(/ = /g, "  =  ")}\n`;
+    const dups = findDuplicates(new Map([["a.py", windowHashes(A)], ["b.py", windowHashes(B)]]));
+    expect(dups).toHaveLength(1);
+    expect(dups[0]).toMatchObject({ a: "a.py", b: "b.py" }); expect(dups[0].lines).toBeGreaterThanOrEqual(10);
+    expect(findDuplicates(new Map([["a.py", windowHashes("x = 1\ny = 2\n")], ["b.py", windowHashes("x = 1\ny = 2\n")]]))).toEqual([]);
+  });
+
+  it("graph: cycle members, orphans (not __init__/entry points) and hubs are reported for product code", () => {
+    const files: Record<string, string> = {
+      "pkg/__init__.py": "", "pkg/a.py": "from pkg import b\ndef a(): return 1\n", "pkg/b.py": "from pkg import a\ndef b(): return 2\n",
+      "pkg/lonely.py": "def lonely():\n    return 3\n", "pkg/cli.py": "import argparse\ndef m():\n    p = argparse.ArgumentParser()\n    s = p.add_subparsers()\n    s.add_parser('go')\n",
+    };
+    for (let i = 0; i < 13; i++) files[`pkg/u${i}.py`] = "from pkg import a\ndef f(): return 0\n";
+    const repo = makeRepo(files);
+    try {
+      const an = new RepoAnalyzer(repo); an.refresh();
+      const g = an.build(), q = g.meta.quality!;
+      expect(q.cycles).toEqual([["pkg/a.py", "pkg/b.py"]]);
+      expect(g.nodes.find((n) => n.id === "pkg/a.py")!.metrics.cycle).toBe(1);
+      expect(q.orphans).toContain("pkg/lonely.py"); expect(q.orphans).not.toContain("pkg/__init__.py"); expect(q.orphans).not.toContain("pkg/cli.py");
+      expect(q.hubs[0].id).toBe("pkg/a.py");
+    } finally { rm(repo); }
+  });
+});

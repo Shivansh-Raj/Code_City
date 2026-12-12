@@ -19,3 +19,6 @@ Synthetic repo: `node scripts/genrepo.mjs <dir> 5000 100` = 5000 Python files, 6
 
 Fix: py/pyast.py uses a multiprocessing pool (parse only) above 150 files; batch size 400 -> 4000.
 Caveat: 60 FPS is the vsync ceiling; real headroom not measured. Synthetic repo has 25 services, so file-level view was forced with ?view=file.
+
+## 2026-12-13 cycle 4 (structure analysis)
+Synthetic 5k files / 623k LOC: analysis 5.7 s -> 8.0 s (CLI-measured) after adding duplicate-block hashing (~2.3 s), cycles (Tarjan, iterative) and orphans (negligible).

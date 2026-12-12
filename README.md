@@ -81,6 +81,8 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 - **Secret-looking strings**: pattern + entropy heuristic over code and config files (`.env`, yaml, json, …). Only `file:line` and a kind label are stored; the value is never kept, logged or sent to the browser, and evidence snippets and URL query strings are redacted. A file with one is rated high risk.
 - **Infrastructure panel**: Dockerfiles, compose services, GitHub/GitLab/CircleCI workflows (jobs, triggers, cron schedules), Kubernetes kinds, Makefile targets and Terraform resources, with file:line. (Panel only; not drawn in the city yet.)
 
+- **Structure panel + color mode**: import cycles (Tarjan SCC over product imports), duplicated blocks (whitespace-insensitive 6-line windows), files with no static importer (entry points and dynamically loaded plugins look like this too, and the panel says so) and hubs.
+
 ## Live updates
 
 A file watcher re-parses only changed files and pushes a diff; existing buildings never move. New files rise, deleted ones crumble, risk glow/lean shifts smoothly, the camera is untouched. (File-level view only.)

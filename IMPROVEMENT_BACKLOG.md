@@ -2,7 +2,7 @@
 1. [DONE cycle 2: routes, cron, CLI, outbound hosts, gates] TODO: message queues/websocket servers/gRPC/GraphQL, outbound call method+path joins via variables (needs dataflow)
 2. [DONE cycle 1: manifests, lock versions, direct/transitive, unused/undeclared, license from package-lock] TODO: Go/Rust usage, outdated/vulnerable from lock-only data, dependency bridges colored by declared status
 3. [DONE cycle 3: secrets heuristic + redaction] TODO: env var / config key inventory, secrets in git history (never read history contents)
-4. Circular deps, dead code, god files, hubs
+4. [DONE cycle 4: cycles, orphans, hubs, duplicates] TODO: function-level dead code, god-file label, draw cycle edges on roads
 5. Bus-factor + hotspot overlays
 6. [PARTIAL cycle 3: infra panel] TODO: draw infra as its own district, compose service graph as roads
 7. tree-sitter grammars for JS/TS/Go/Java/Rust/SQL/shell

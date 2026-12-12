@@ -9,7 +9,7 @@ import { makeBuildingMaterial, windowGrid } from "./buildingMaterial";
 import { makeComposer, makeMotes, makeSky } from "./effects";
 import { buildConnections } from "./roads";
 import { makeBeacons, makeDamage, type Beacon, type Emitter } from "./damage";
-import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, initSecrets, initInfra, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
+import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, initSecrets, initInfra, initQuality, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
 
 const OWNER_COLORS = ["#38bdf8", "#34d399", "#c084fc", "#f472b6", "#818cf8", "#2dd4bf", "#a3e635", "#22d3ee"]; // no amber/red: reserved for risk
 const LANG_COLORS: Record<string, string> = { python: "#60a5fa", sql: "#c084fc", shell: "#34d399", swift: "#f472b6", typescript: "#22d3ee", javascript: "#a3e635" };
@@ -103,6 +103,12 @@ function buildCity(graph: Graph, layout: Layout) {
   const colorOf = (n: GraphNode): string => {
     if (colorMode === "owner") return n.owners?.[0] ? OWNER_COLORS[hashStr(n.owners[0].name) % OWNER_COLORS.length] : "#475569";
     if (colorMode === "churn") return "#" + new THREE.Color("#25406e").lerp(new THREE.Color("#ff4fd8"), Math.pow((n.metrics.churn30d ?? 0) / churnMax, 0.7)).getHexString();
+    if (colorMode === "structure") {
+      const m = n.metrics;
+      if (m.cycle) return "#ff4fd8"; if ((m.dupLines ?? 0) >= 10) return "#9b6bff"; if (m.orphan) return "#c8d0e0";
+      if ((m.fanIn ?? 0) + (m.fanOut ?? 0) >= 12) return "#2ee6d6";
+      return n.role === "product" ? "#2a3f6e" : "#222c46";
+    }
     if (colorMode === "language") return LANG_COLORS[n.lang ?? ""] ?? "#94a3b8";
     return nodeColor(n, graph, colors);
   };
@@ -407,12 +413,12 @@ function buildCity(graph: Graph, layout: Layout) {
     + m.zones.filter((z) => z.files > 0 && z.role !== "product").map((z) => `<div><i style="background:${colors.get(z.id)}"></i>${z.id} <span style="opacity:.5">${z.role}</span></div>`).join("")
     + `<b style="display:block;margin-top:6px">Outer island</b><div><i style="background:${EXT_COLORS.system}"></i>runtime systems (inferred)</div><div><i style="background:${EXT_COLORS.thirdparty}"></i>third-party packages</div>`
     + `<b style="display:block;margin-top:6px">Risk &amp; damage</b><div><i style="background:#ffa01f"></i>amber windows = watch</div><div><i style="background:#ff2a1a"></i>red windows, lean, beacon = high</div><div><i style="background:#555c70"></i>dark/flickering windows, smoke, sparks = issues</div>`
-    + `<b style="display:block;margin-top:6px">API surface</b><div><i style="background:#3dffb0"></i>green halo over the roof = exposes HTTP/WS routes</div><b style="display:block;margin-top:6px">Live changes</b><div><i style="background:#5fd4ff"></i>cyan pulse = new / edited file</div><div><i style="background:#ff4030"></i>red pulse + crumble = deleted file</div>`
+    + `<b style="display:block;margin-top:6px">API surface</b><div><i style="background:#3dffb0"></i>green halo over the roof = exposes HTTP/WS routes</div><b style="display:block;margin-top:6px">Structure color mode</b><div><i style="background:#ff4fd8"></i>import cycle</div><div><i style="background:#9b6bff"></i>duplicated block</div><div><i style="background:#c8d0e0"></i>no static importer</div><div><i style="background:#2ee6d6"></i>hub (fan-in+out ≥ 12)</div><b style="display:block;margin-top:6px">Live changes</b><div><i style="background:#5fd4ff"></i>cyan pulse = new / edited file</div><div><i style="background:#ff4030"></i>red pulse + crumble = deleted file</div>`
     + `<div style="opacity:.55;margin-top:4px">${isServiceView ? "building = service (own files)" : "building = file"} · height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
 
   $("hud").appendChild($("filters"));
-  for (const id of ["secrets", "api", "deps", "infra"]) { const dp = document.createElement("div"); dp.id = id; dp.style.marginTop = "6px"; $("hud").appendChild(dp); }
-  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx);
+  for (const id of ["secrets", "quality", "api", "deps", "infra"]) { const dp = document.createElement("div"); dp.id = id; dp.style.marginTop = "6px"; $("hud").appendChild(dp); }
+  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
 
@@ -448,7 +454,7 @@ function buildCity(graph: Graph, layout: Layout) {
     if (districtsDirty) rebuildDistricts();
     rebuildConn(); placeBuildings(); rebuildFx();
     // keep the panels consistent with the new data
-    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); rebuildGates();
+    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx); rebuildGates();
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
     for (const n of u.notes.slice(0, 4)) {
