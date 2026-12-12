@@ -94,7 +94,7 @@ export function initSearch(ctx: UiCtx) {
   };
   input.oninput = run;
   input.onkeydown = (e) => { if (e.key === "Enter" && cur[0]) { ctx.go(cur[0].id); box.style.display = "none"; input.blur(); } if (e.key === "Escape") { box.style.display = "none"; input.blur(); } };
-  addEventListener("keydown", (e) => { if (e.key === "/" && document.activeElement !== input) { e.preventDefault(); input.focus(); } });
+  if (!(window as any).__slashBound) { (window as any).__slashBound = true; addEventListener("keydown", (e) => { if (e.key === "/" && document.activeElement !== $("search")) { e.preventDefault(); $("search").focus(); } }); }
 }
 
 export function initFilters(ctx: UiCtx) {

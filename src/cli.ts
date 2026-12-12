@@ -2,9 +2,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { analyzeRepo } from "./analyzer/analyze.js";
+import { RepoAnalyzer } from "./analyzer/analyze.js";
+import { LiveCity } from "./live/live.js";
 import { loadConfig } from "./config.js";
-import { computeLayout } from "./layout/layout.js";
 import { startServer } from "./server.js";
 
 const args = process.argv.slice(2);
@@ -19,8 +19,9 @@ const log = (m: string) => console.error(`[code-city] ${m}`);
 const t0 = Date.now();
 const root = path.resolve(target);
 const cfg = loadConfig(root, log);
-const graph = analyzeRepo(root, { config: cfg, log });
-const layout = computeLayout(graph, cfg.height, cfg.layout.roleScale);
+const city = new LiveCity(new RepoAnalyzer(root, { config: cfg, log }), 350, log);
+city.init();
+const { graph, layout } = city;
 const outDir = path.resolve(".cache", graph.meta.repo);
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, "graph.json"), JSON.stringify(graph));
@@ -31,7 +32,8 @@ log(`analyzed in ${Date.now() - t0}ms: ${JSON.stringify(kinds)} edges=${graph.ed
 log(`layout: ${JSON.stringify(layout.stats)} -> ${outDir}`);
 
 if (!analyzeOnly) {
-  const { url } = await startServer({ graph, layout }, portArg ? Number(portArg.split("=")[1]) : 4173);
+  const { url } = await startServer(city, portArg ? Number(portArg.split("=")[1]) : 4173);
+  if (!args.includes("--no-watch")) { await city.start(); city.on("update", (u) => log(`live update #${u.seq}: +${u.files.added.length} ~${u.files.changed.length} -${u.files.removed.length} (${u.took.analyzeMs}ms)`)); log("watching for changes"); }
   log(`city is live at ${url}`);
   if (!noOpen) spawn(process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open", process.platform === "win32" ? ["/c", "start", url] : [url], { stdio: "ignore", detached: true }).unref();
 }

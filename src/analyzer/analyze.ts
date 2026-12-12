@@ -7,7 +7,7 @@ import { listFiles } from "./walk.js";
 import { analyzeApprox, langOf } from "./lang.js";
 import { applyGit, readGit } from "./git.js";
 import { applyRisk } from "../risk.js";
-import { scanRuntime } from "./runtime.js";
+import { scanRuntime, type RuntimeHit } from "./runtime.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
 export const ANALYZER_VERSION = "0.1.0";
@@ -71,49 +71,95 @@ export function detectServices(
   return { services: [...set].sort() };
 }
 
-export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph {
-  const log = opts.log ?? (() => {});
-  const root = path.resolve(rootInput);
-  const cfg = opts.config ?? loadConfig(root, log);
-  const { files, usedGit } = listFiles(root, cfg.ignore);
-  log(`found ${files.length} files (${usedGit ? "git-aware" : "manual walk"})`);
+/** One analyzed file; cached between incremental refreshes (keyed by relative path, invalidated by mtime+size). */
+export interface Parsed {
+  rel: string; lang: string | null; archive: boolean; bytes: number; mtimeMs: number; loc?: number; sloc?: number;
+  quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>;
+  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; unparsable?: string;
+}
 
-  const notes: string[] = [];
-  const unparsable: Graph["meta"]["unparsable"] = [];
-  const issues: Issue[] = [];
-  const nodes = new Map<string, GraphNode>();
-  const edges = new Map<string, GraphEdge>();
+/**
+ * Incremental analyzer. `refresh()` re-lists files and re-parses ONLY new/changed ones (by mtime+size), dropping deleted ones;
+ * `build()` assembles the graph from the cache (no file reads, no parsing). `analyzeRepo` is the one-shot convenience.
+ */
+export class RepoAnalyzer {
+  readonly root: string;
+  readonly cfg: Config;
+  private log: (m: string) => void;
+  private cache = new Map<string, Parsed>();
+  private stdlib = new Set<string>();
+  private pyAvailable = true;
+  private pyReason: string | undefined;
+  private usedGit = false;
 
-  // ---- pass 1: read + parse every file -------------------------------------------------
-  const pyRel = files.filter((f) => f.endsWith(".py"));
-  const py = runPyAst(pyRel.map((f) => path.join(root, f)));
-  if (!py.available) notes.push(`python3 helper unavailable (${py.reason}); .py files analyzed with regex fallback (approximate)`);
-
-  interface Parsed { rel: string; lang: string | null; archive: boolean; bytes: number; loc?: number; sloc?: number;
-    quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>; markers: { line: number; text: string }[]; }
-  const parsed: Parsed[] = [];
-  for (const rel of files) {
-    const abs = path.join(root, rel);
-    let bytes = 0;
-    try { bytes = fs.statSync(abs).size; } catch { continue; }
-    const lang = langOf(rel);
-    const p: Parsed = { rel, lang, archive: !lang, bytes, quality: "none", markers: [] };
-    if (lang && bytes > cfg.maxFileBytes) {
-      p.archive = true; p.lang = null; unparsable.push({ path: rel, reason: `skipped: ${bytes} bytes exceeds maxFileBytes` });
-    } else if (lang === "python" && py.available) {
-      const f = py.files.get(abs);
-      if (f) {
-        p.py = f; p.loc = f.loc; p.sloc = f.sloc; p.markers = f.markers; p.quality = "exact";
-        if (f.error) { p.quality = "none"; unparsable.push({ path: rel, reason: f.error }); }
-      }
-    } else if (lang) {
-      try {
-        const text = fs.readFileSync(abs, "utf8");
-        p.approx = analyzeApprox(text, lang); p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers; p.quality = "approximate";
-      } catch (e) { unparsable.push({ path: rel, reason: `read failed: ${(e as Error).message}` }); }
-    }
-    parsed.push(p);
+  constructor(rootInput: string, opts: AnalyzeOptions = {}) {
+    this.log = opts.log ?? (() => {});
+    this.root = path.resolve(rootInput);
+    this.cfg = opts.config ?? loadConfig(this.root, this.log);
   }
+
+  refresh(): { added: string[]; changed: string[]; removed: string[] } {
+    const { root, cfg } = this;
+    const { files, usedGit } = listFiles(root, cfg.ignore);
+    this.usedGit = usedGit;
+    this.log(`found ${files.length} files (${usedGit ? "git-aware" : "manual walk"})`);
+    const present = new Set(files);
+    const removed = [...this.cache.keys()].filter((f) => !present.has(f));
+    for (const r of removed) this.cache.delete(r);
+    const added: string[] = [], changed: string[] = [], stats = new Map<string, fs.Stats>();
+    for (const rel of files) {
+      let st: fs.Stats;
+      try { st = fs.statSync(path.join(root, rel)); } catch { continue; }
+      const c = this.cache.get(rel);
+      if (!c) added.push(rel); else if (c.mtimeMs !== st.mtimeMs || c.bytes !== st.size) changed.push(rel); else continue;
+      stats.set(rel, st);
+    }
+    const dirty = [...added, ...changed];
+    const pyDirty = dirty.filter((f) => f.endsWith(".py"));
+    let py: ReturnType<typeof runPyAst> | null = null;
+    if (pyDirty.length && (this.pyAvailable || this.cache.size === 0)) {
+      py = runPyAst(pyDirty.map((f) => path.join(root, f)));
+      this.pyAvailable = py.available; this.pyReason = py.reason;
+      py.stdlib.forEach((x) => this.stdlib.add(x));
+    }
+    for (const rel of dirty) {
+      const abs = path.join(root, rel), st = stats.get(rel)!;
+      const lang = langOf(rel);
+      const p: Parsed = { rel, lang, archive: !lang, bytes: st.size, mtimeMs: st.mtimeMs, quality: "none", markers: [], runtime: [] };
+      let text: string | null = null;
+      const readText = () => (text ??= fs.readFileSync(abs, "utf8"));
+      try {
+        if (lang && st.size > cfg.maxFileBytes) {
+          p.archive = true; p.lang = null; p.unparsable = `skipped: ${st.size} bytes exceeds maxFileBytes`;
+        } else if (lang === "python" && this.pyAvailable && py) {
+          const f = py.files.get(abs);
+          if (f) {
+            p.py = f; p.loc = f.loc; p.sloc = f.sloc; p.markers = f.markers; p.quality = "exact";
+            if (f.error) { p.quality = "none"; p.unparsable = f.error; }
+          }
+        } else if (lang) {
+          p.approx = analyzeApprox(readText(), lang); p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers; p.quality = "approximate";
+        }
+        if (!p.archive) p.runtime = scanRuntime(readText());
+      } catch (e) { p.unparsable = `read failed: ${(e as Error).message}`; }
+      this.cache.set(rel, p);
+    }
+    return { added, changed, removed };
+  }
+
+  build(): Graph {
+    const { root, cfg } = this;
+    const usedGit = this.usedGit;
+    const parsed = [...this.cache.values()].sort((a, b) => (a.rel < b.rel ? -1 : 1));
+    const files = parsed.map((p) => p.rel);
+    const py = { stdlib: this.stdlib, available: this.pyAvailable, reason: this.pyReason };
+    const notes: string[] = [];
+    const unparsable: Graph["meta"]["unparsable"] = parsed.filter((p) => p.unparsable).map((p) => ({ path: p.rel, reason: p.unparsable! }));
+    const issues: Issue[] = [];
+    const nodes = new Map<string, GraphNode>();
+    const edges = new Map<string, GraphEdge>();
+    if (!py.available) notes.push(`python3 helper unavailable (${py.reason}); .py files analyzed with regex fallback (approximate)`);
+    void files; void usedGit;
 
   // ---- zones, services -----------------------------------------------------------------
   const slocByTop = new Map<string, number>();
@@ -183,7 +229,7 @@ export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph
   }
 
   // ---- edges: Python imports -----------------------------------------------------------
-  const idx = new PyModuleIndex(pyRel);
+  const idx = new PyModuleIndex(files.filter((f) => f.endsWith(".py")));
   const addEdge = (from: string, to: string, kind: GraphEdge["kind"], line: number, text: string, confidence: GraphEdge["confidence"] = "detected") => {
     const key = `${from}\0${to}\0${kind}`;
     let e = edges.get(key);
@@ -230,9 +276,7 @@ export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph
   // ---- runtime systems (inferred from literal evidence in product code) --------------------
   for (const p of parsed) {
     if (p.archive || nodes.get(p.rel)?.role !== "product") continue;
-    let text: string;
-    try { text = fs.readFileSync(path.join(root, p.rel), "utf8"); } catch { continue; }
-    for (const h of scanRuntime(text)) {
+    for (const h of p.runtime) {
       const id = `system:${h.rule.id}`;
       if (!nodes.has(id)) nodes.set(id, { id, kind: "external", name: h.rule.name, path: id, parent: null, zone: null, role: null, lang: null, quality: "approximate", extCategory: "system", metrics: {} });
       addEdge(p.rel, id, h.rule.kind, h.line, h.text, "inferred");
@@ -297,4 +341,11 @@ export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph
   applyGit(graph, readGit(root, cfg.risk.churnWindowDays));
   applyRisk(graph, cfg);
   return graph;
+  }
+}
+
+export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph {
+  const a = new RepoAnalyzer(rootInput, opts);
+  a.refresh();
+  return a.build();
 }

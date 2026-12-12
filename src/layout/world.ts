@@ -31,7 +31,7 @@ const CHIP = 3.2, CHIP_GAP = 1.3, ISLAND_PAD = 2.2, ISLAND_GAP = 18, GROUP_GAP =
 const COLS: Record<ExternalEntry["group"], number> = { system: 3, thirdparty: 4, stdlib: 6 };
 
 /** Deterministic: anchors are SLOC-agnostic centroids of building footprints; externals sorted by usage then id. */
-export function computeWorld(g: Graph, entries: Record<string, LayoutEntry>, city: Rect, extra: GraphNode[] = []): World {
+export function computeWorld(g: Graph, entries: Record<string, LayoutEntry>, city: Rect, extra: GraphNode[] = [], pinned?: World): World {
   const node = new Map([...g.nodes, ...extra].map((n) => [n.id, n]));
   // anchors
   const acc = new Map<string, { x: number; z: number; n: number; h: number }>();
@@ -70,6 +70,7 @@ export function computeWorld(g: Graph, entries: Record<string, LayoutEntry>, cit
   const bridges = [...bridgeMap.values()].map(({ files, ...b }) => b).sort((a, b) => b.weight - a.weight || (a.from + a.to < b.from + b.to ? -1 : 1));
 
   // outer island: external nodes in three groups, stacked along z, east of the city
+  if (pinned) return pinWorld(g, city, anchors, roads, bridges, usage, pinned);
   const external: World["external"] = {};
   const islands: World["islands"] = [];
   const x0 = city.x + city.w + ISLAND_GAP;
@@ -92,4 +93,33 @@ export function computeWorld(g: Graph, entries: Record<string, LayoutEntry>, cit
   }
   const bounds: Rect = { x: city.x, z: city.z, w: maxX - city.x, d: Math.max(city.d, z - GROUP_GAP - city.z) };
   return { bounds, anchors, external, islands, roads, bridges };
+}
+
+/** Keep every existing island chip where it was; new externals go into a "new arrivals" strip east of the island. */
+function pinWorld(g: Graph, city: Rect, anchors: World["anchors"], roads: Road[], bridges: Bridge[], usage: Map<string, Set<string>>, prev: World): World {
+  const external: World["external"] = {};
+  const nodeById = new Map(g.nodes.map((n) => [n.id, n]));
+  for (const [id, e] of Object.entries(prev.external)) {
+    const u = usage.get(id)?.size ?? 0;
+    if (u > 0 && nodeById.has(id)) external[id] = { ...e, usage: u, h: +(0.8 + 1.1 * Math.log2(1 + u)).toFixed(2), name: nodeById.get(id)!.name };
+  }
+  const islands = prev.islands.map((i) => ({ ...i }));
+  const right = Math.max(city.x + city.w, ...islands.map((i) => i.rect.x + i.rect.w), ...Object.values(prev.external).map((e) => e.rect.x + e.rect.w));
+  const fresh = [...usage.keys()].filter((id) => !external[id] && nodeById.get(id)?.kind === "external").sort();
+  const arrivals = prev.islands.find((i) => (i as any).arrivals);
+  const x0 = arrivals ? arrivals.rect.x : right + 6;
+  const placed = Object.values(prev.external).filter((e) => e.rect.x >= x0 - 0.01).length;
+  fresh.forEach((id, k) => {
+    const n = nodeById.get(id)!, group = (n.extCategory ?? "thirdparty") as ExternalEntry["group"], u = usage.get(id)!.size, i = placed + k;
+    external[id] = { rect: { x: x0 + ISLAND_PAD + (i % 3) * (CHIP + CHIP_GAP), z: city.z + ISLAND_PAD + Math.floor(i / 3) * (CHIP + CHIP_GAP), w: CHIP, d: CHIP }, group, h: +(0.8 + 1.1 * Math.log2(1 + u)).toFixed(2), usage: u, name: n.name };
+  });
+  if (fresh.length || arrivals) {
+    const total = placed + fresh.length, rows = Math.ceil(total / 3);
+    const plate = { group: "thirdparty" as const, arrivals: true, rect: { x: x0, z: city.z, w: 3 * CHIP + 2 * CHIP_GAP + 2 * ISLAND_PAD, d: rows * CHIP + (rows - 1) * CHIP_GAP + 2 * ISLAND_PAD } };
+    const idx = islands.findIndex((i) => (i as any).arrivals);
+    if (idx >= 0) islands[idx] = plate as any; else islands.push(plate as any);
+  }
+  const worldRight = Math.max(...islands.map((i) => i.rect.x + i.rect.w), city.x + city.w);
+  const bottom = Math.max(city.z + city.d, ...islands.map((i) => i.rect.z + i.rect.d));
+  return { bounds: { x: city.x, z: city.z, w: worldRight - city.x, d: bottom - city.z }, anchors, external, islands, roads, bridges };
 }

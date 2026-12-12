@@ -38,6 +38,7 @@ export function makeBuildingMaterial(): { material: THREE.MeshStandardMaterial; 
       .replace("#include <color_fragment>", `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, heatColor(vInfo.y) * 0.85, uHeat);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        totalEmissiveRadiance += (vec3(0.25, 0.7, 1.0) * max(vInfo.w, 0.0) + vec3(1.0, 0.18, 0.1) * max(-vInfo.w, 0.0)) * 0.9; // live-change pulse (cyan = new/edited, red = deleted)
         {
           vec3 n = normalize(vON);
           if (uWindows > 0.5 && abs(n.y) < 0.5 && vInfo.x > 0.0) {

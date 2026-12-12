@@ -15,6 +15,7 @@ export interface LayoutEntry {
   h?: number; // building height by sloc scale
   hComplexity?: number; // building height by complexity scale
   files?: number; // archive lots: number of files merged
+  overflow?: boolean; // placed outside its own district because that district had no free space left (live updates)
 }
 export interface Layout {
   version: 1;
@@ -28,12 +29,14 @@ export interface Layout {
   stats: { buildings: number; districts: number; archiveLots: number };
 }
 
-const PAD_ZONE = 3.2, PAD_DIR = 1.1, GAP = 0.9; // world units
+export const PAD_ZONE = 3.2, PAD_DIR = 1.1, GAP = 0.9; // world units
+export const SLACK = 0.12; // fraction of free area reserved per directory for future files
 
+export const leafWeightOf = (n: GraphNode, scale: number) => leafWeight(n, scale);
 export const heightSloc = (sloc: number, h: Config["height"]) => Math.min(h.max, Math.max(h.min, h.k * Math.sqrt(sloc)));
 export const heightComplexity = (cx: number, h: Config["height"]) => Math.min(h.max, Math.max(h.min, h.k * 2.2 * Math.sqrt(cx * 6)));
 
-interface TNode { id: string; kind: LayoutEntry["kind"]; children: TNode[]; w: number; files?: number; node?: GraphNode; pad: number }
+interface TNode { id: string; kind: LayoutEntry["kind"] | "slack"; children: TNode[]; w: number; files?: number; node?: GraphNode; pad: number }
 
 const leafWeight = (n: GraphNode, scale: number) => scale * (16 + 4 * Math.sqrt(n.metrics.functions ?? 0) + 0.5 * Math.sqrt(n.metrics.sloc ?? 0));
 
@@ -53,6 +56,11 @@ function buildTree(g: Graph, roleScale: Record<string, number>): TNode {
     }
     if (archive) children.push({ id: `archive:${dirId}`, kind: "archive", children: [], w: sc(nodeRole(dirId)) * (5 + 1.2 * Math.sqrt(archive)), files: archive, pad: 0 });
     const pad = depth === 0 ? PAD_ZONE : PAD_DIR;
+    // reserve free space so files added later fit without moving anything (see incremental.ts); not rendered
+    const sub = children.reduce((a, c) => a + c.w, 0);
+    const leaves = children.filter((c) => c.kind === "building");
+    const room = leaves.length ? Math.max(SLACK * sub, 1.2 * (leaves.reduce((a, c) => a + c.w, 0) / leaves.length)) : SLACK * sub; // at least one more average file
+    if (sub > 0) children.push({ id: `slack:${dirId}`, kind: "slack", children: [], w: room, pad: 0 });
     const s = children.reduce((a, c) => a + c.w, 0);
     // inflate by the padding so children keep their intended footprint
     return { id: dirId, kind: depth === 0 ? "zone" : "district", children, pad, w: s > 0 ? (Math.sqrt(s) + 2 * pad) ** 2 : 0 };
@@ -70,6 +78,7 @@ export function computeLayout(g: Graph, height: Config["height"], roleScale: Rec
   const bounds: Rect = { x: 0, z: 0, w: side * 1.25, d: side / 1.25 };
 
   const place = (t: TNode, rect: Rect, depth: number) => {
+    if (t.kind === "slack") return;
     if (t.kind === "building" || t.kind === "archive") {
       const gap = Math.min(GAP, rect.w * 0.2, rect.d * 0.2);
       const r = { x: rect.x + gap, z: rect.z + gap, w: Math.max(0.5, rect.w - 2 * gap), d: Math.max(0.5, rect.d - 2 * gap) };

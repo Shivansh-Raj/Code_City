@@ -38,6 +38,10 @@
   #filters{margin-top:6px}
   #mapbox{left:14px;bottom:14px;padding:4px} #minimap{display:block;width:250px;height:156px;cursor:crosshair}
   .frow{display:flex;justify-content:space-between;gap:8px;margin:3px 0;font-size:12px} .frow select{background:#0b1020;color:#e2e8f0;border:1px solid #26335a;border-radius:4px;max-width:150px}
+  #toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:6;pointer-events:none}
+  .toast{background:rgba(10,14,26,.88);border:1px solid #2a3a66;border-left:3px solid #5fd4ff;border-radius:8px;padding:6px 12px;font-size:12.5px;transition:opacity .6s}
+  .toast.del{border-left-color:#ff4030} .toast.up{border-left-color:#ffb020} .toast.down{border-left-color:#5eead4}
+  #live{font-size:11px;font-weight:400;margin-left:6px}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -45,6 +49,7 @@
 <div class="panel" id="hud"></div>
 <div class="panel" id="legend"></div>
 <div class="panel" id="tip"></div>
+<div id="toasts"></div>
 <div class="panel" id="searchbox"><input id="search" placeholder="search file, function, directory…  ( / )" autocomplete="off"><div id="results"></div></div>
 <div class="panel" id="detail"></div>
 <div class="panel" id="top10"></div>

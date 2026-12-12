@@ -2,9 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
-import { analyzeRepo } from "../src/analyzer/analyze.js";
-import { computeLayout } from "../src/layout/layout.js";
-import { DEFAULT_CONFIG } from "../src/config.js";
+import { RepoAnalyzer } from "../src/analyzer/analyze.js";
+import { LiveCity } from "../src/live/live.js";
 import { startServer } from "../src/server.js";
 import { makeRepo, rm } from "./helpers.js";
 
@@ -18,11 +17,10 @@ describe.skipIf(!hasDist)("renderer smoke", () => {
   let expected = 0;
   beforeAll(async () => {
     repo = makeRepo(files);
-    const graph = analyzeRepo(repo);
-    const layout = computeLayout(graph, DEFAULT_CONFIG.height, DEFAULT_CONFIG.layout.roleScale);
-    expected = graph.nodes.filter((n) => n.kind === "file" && !n.archive).length;
-    const s = await startServer({ graph, layout }, 4199);
-    url = s.url; close = () => s.app.close();
+    const city = new LiveCity(new RepoAnalyzer(repo)); city.init();
+    expected = city.graph.nodes.filter((n) => n.kind === "file" && !n.archive).length;
+    const s = await startServer(city, 4199);
+    url = s.url; close = () => s.close();
     browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   }, 60000);
   afterAll(async () => { await browser?.close(); await close?.(); if (repo) rm(repo); });
