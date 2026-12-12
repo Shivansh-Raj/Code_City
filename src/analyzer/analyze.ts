@@ -5,6 +5,8 @@ import { Config, configHash, loadConfig } from "../config.js";
 import type { Graph, GraphEdge, GraphNode, Issue, Metrics, ZoneRole } from "../types.js";
 import { listFiles } from "./walk.js";
 import { analyzeApprox, langOf } from "./lang.js";
+import { applyGit, readGit } from "./git.js";
+import { applyRisk } from "../risk.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
 export const ANALYZER_VERSION = "0.1.0";
@@ -269,7 +271,7 @@ export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph
 
   const sortedNodes = [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id));
   const sortedEdges = [...edges.values()].sort((a, b) => (a.from + a.to + a.kind).localeCompare(b.from + b.to + b.kind));
-  return {
+  const graph: Graph = {
     schemaVersion: 1,
     meta: {
       repo: repoName, root, commit: git(root, ["rev-parse", "HEAD"]), generatedAt: new Date().toISOString(),
@@ -279,4 +281,7 @@ export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph
     },
     nodes: sortedNodes, edges: sortedEdges, issues: issues.sort((a, b) => a.id.localeCompare(b.id)),
   };
+  applyGit(graph, readGit(root, cfg.risk.churnWindowDays));
+  applyRisk(graph, cfg);
+  return graph;
 }

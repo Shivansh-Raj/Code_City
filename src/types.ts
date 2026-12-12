@@ -73,6 +73,7 @@ export interface GraphNode {
   metrics: Metrics;
   risk?: Risk;
   issues?: string[]; // issue ids
+  owners?: { name: string; commits: number }[]; // top authors by commits touching this file
 }
 
 export interface Evidence {
@@ -106,6 +107,7 @@ export interface Graph {
     languages: Record<string, number>; // sloc per language
     unparsable: { path: string; reason: string }[];
     toolReports: Record<string, "used" | "none">;
+    risk?: { weightsUsed: Record<string, number>; droppedFactors: string[]; bands: { watch: number; high: number; critical: number } };
     notes: string[];
   };
   nodes: GraphNode[];

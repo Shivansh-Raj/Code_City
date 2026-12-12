@@ -25,7 +25,10 @@ export interface Config {
       complexityOk: number;
       slocBad: number;
       slocOk: number;
-      couplingBadPercentile: number;
+      churnFloor: number;
+      couplingFloor: number;
+      trivialSloc: number;
+      functionComplexityIssue: number;
     };
     bands: { watch: number; high: number; critical: number };
     churnWindowDays: number;
@@ -62,9 +65,12 @@ export const DEFAULT_CONFIG: Config = {
       debt: 0.05, testGap: 0.12, failingTests: 0.2, lint: 0.1,
     },
     thresholds: {
-      complexityOk: 5, complexityBad: 20, // max cyclomatic complexity in a file
-      slocOk: 150, slocBad: 800, // file sloc
-      couplingBadPercentile: 0.9,
+      complexityOk: 5, complexityBad: 15, // max function cyclomatic complexity in a file: <=ok scores 0, >=bad scores 1 (absolute)
+      slocOk: 150, slocBad: 800, // file sloc, absolute
+      churnFloor: 5, // commits in window below which the relative churn percentile is damped (raw/floor)
+      couplingFloor: 10, // fanIn+fanOut below which the coupling percentile is damped
+      trivialSloc: 50, // files smaller than this barely count as test-gap risk
+      functionComplexityIssue: 10, // functions above this get a complexity issue
     },
     bands: { watch: 35, high: 60, critical: 80 },
     churnWindowDays: 30,

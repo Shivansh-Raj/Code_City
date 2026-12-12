@@ -165,3 +165,8 @@ Service/module risk = `0.6 × LOC-weighted mean of file scores + 0.4 × max file
 5. Building height from LOC or complexity? **Log-scaled SLOC, switchable in the UI.**
 6. The earlier-cloned `target/The_Hollow_Road` was from the interrupted first request. **Leave it unused; delete if you like.** I did not analyze it.
 7. Time travel: **defer as stretch after M10.**
+
+---
+## Progress log / deviations
+- **M4 (risk)**: implemented per Revision 1 (absolute thresholds for complexity/size/debt/authors; percentile only for churn and coupling, damped by `raw/floor`; hard-threshold floor so crossing an absolute limit reaches the "watch" band). Churn window is anchored at the newest commit, not the wall clock.
+- **Sandboxed pytest/coverage: SKIPPED.** The sandbox itself (copy + scrubbed env + timeout + no network) is feasible, but recall-agent's tests need its product dependencies (pypdf, numpy, ...), which would need installs beyond the approved "pytest/coverage only", and running without them yields import failures that are environment noise, not code failures. So `failingTests`, `lint` and coverage are reported as "no data" and dropped from the score. The static "test gap" factor (is a product file imported by any test file?) is used instead and labeled as static evidence, not coverage.
