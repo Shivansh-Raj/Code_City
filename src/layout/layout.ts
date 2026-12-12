@@ -1,6 +1,7 @@
 import type { Graph, GraphNode } from "../types.js";
 import type { Config } from "../config.js";
 import { Rect, squarify } from "./treemap.js";
+import { computeWorld, type World } from "./world.js";
 
 /**
  * Deterministic city layout (file-level view): zone -> directory districts -> file buildings.
@@ -20,6 +21,7 @@ export interface Layout {
   view: "file";
   bounds: Rect;
   entries: Record<string, LayoutEntry>;
+  world: World; // roads, bridges, outer island (externals) and anchors
   height: Config["height"];
   stats: { buildings: number; districts: number; archiveLots: number };
 }
@@ -90,5 +92,6 @@ export function computeLayout(g: Graph, height: Config["height"], roleScale: Rec
   place({ ...root, pad: 0 }, bounds, -1);
   const r3 = (n: number) => Math.round(n * 1000) / 1000;
   for (const e of Object.values(entries)) e.rect = { x: r3(e.rect.x), z: r3(e.rect.z), w: r3(e.rect.w), d: r3(e.rect.d) };
-  return { version: 1, view: "file", bounds, entries, height, stats };
+  const world = computeWorld(g, entries, bounds);
+  return { version: 1, view: "file", bounds, entries, world, height, stats };
 }

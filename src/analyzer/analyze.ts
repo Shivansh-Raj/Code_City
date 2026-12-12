@@ -7,6 +7,7 @@ import { listFiles } from "./walk.js";
 import { analyzeApprox, langOf } from "./lang.js";
 import { applyGit, readGit } from "./git.js";
 import { applyRisk } from "../risk.js";
+import { scanRuntime } from "./runtime.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
 export const ANALYZER_VERSION = "0.1.0";
@@ -183,10 +184,10 @@ export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph
 
   // ---- edges: Python imports -----------------------------------------------------------
   const idx = new PyModuleIndex(pyRel);
-  const addEdge = (from: string, to: string, kind: GraphEdge["kind"], line: number, text: string) => {
+  const addEdge = (from: string, to: string, kind: GraphEdge["kind"], line: number, text: string, confidence: GraphEdge["confidence"] = "detected") => {
     const key = `${from}\0${to}\0${kind}`;
     let e = edges.get(key);
-    if (!e) { e = { from, to, kind, weight: 0, confidence: "detected", evidence: [] }; edges.set(key, e); }
+    if (!e) { e = { from, to, kind, weight: 0, confidence, evidence: [] }; edges.set(key, e); }
     e.weight++;
     if (e.evidence.length < 10) e.evidence.push({ file: from, line, text });
   };
@@ -226,13 +227,25 @@ export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph
     }
   }
 
+  // ---- runtime systems (inferred from literal evidence in product code) --------------------
+  for (const p of parsed) {
+    if (p.archive || nodes.get(p.rel)?.role !== "product") continue;
+    let text: string;
+    try { text = fs.readFileSync(path.join(root, p.rel), "utf8"); } catch { continue; }
+    for (const h of scanRuntime(text)) {
+      const id = `system:${h.rule.id}`;
+      if (!nodes.has(id)) nodes.set(id, { id, kind: "external", name: h.rule.name, path: id, parent: null, zone: null, role: null, lang: null, quality: "approximate", extCategory: "system", metrics: {} });
+      addEdge(p.rel, id, h.rule.kind, h.line, h.text, "inferred");
+    }
+  }
+
   // ---- fan-in / fan-out ----------------------------------------------------------------
   const fanIn = new Map<string, Set<string>>(), fanOut = new Map<string, Set<string>>(), ext = new Map<string, Set<string>>();
   for (const e of edges.values()) {
     if (e.kind === "import") {
       (fanOut.get(e.from) ?? fanOut.set(e.from, new Set()).get(e.from)!).add(e.to);
       (fanIn.get(e.to) ?? fanIn.set(e.to, new Set()).get(e.to)!).add(e.from);
-    } else if (e.kind === "external") (ext.get(e.from) ?? ext.set(e.from, new Set()).get(e.from)!).add(e.to);
+    } else if (nodes.get(e.to)?.kind === "external") (ext.get(e.from) ?? ext.set(e.from, new Set()).get(e.from)!).add(e.to);
   }
   for (const n of nodes.values()) if (n.kind === "file" && !n.archive) {
     n.metrics.fanIn = fanIn.get(n.id)?.size ?? 0; n.metrics.fanOut = fanOut.get(n.id)?.size ?? 0; n.metrics.extFanOut = ext.get(n.id)?.size ?? 0;
