@@ -1,0 +1,86 @@
+# Code City
+
+A live 3D night-city of a software repository. Every building, road and flickering window comes from real analysis of the repo: static parsing, git history and import graphs. Nothing is invented; anything inferred is labeled *inferred*.
+
+![overview](docs/img/city-overview.png)
+
+## Setup and usage
+
+```bash
+npm install
+npx code-city <repo-path | name | owner/name | github-url>     # analyze, serve, open the browser, watch for changes
+# options: --no-open  --no-watch  --port=4173      (also: npm run analyze -- <repo> writes .cache/<repo>/graph.json)
+```
+
+- A bare name is searched in the current dir, `target/`, the parent dir, `~/Projects`, `~/Code` and `~`.
+- `owner/name` or a GitHub URL is cloned into `target/` (full history, hooks disabled, then made read-only). It is never pushed anywhere.
+- The analyzed repo is **read-only input**. Its code is only *parsed* (Python `ast.parse` in an isolated, scrubbed-env process); it is never imported or executed.
+- Optional `code-city.config.json` in the analyzed repo (or see `src/config.ts`) sets risk weights, thresholds, height scale and ignores.
+- Tests: `npx tsc --noEmit && npx vitest run` (analyzer, layout, risk, world, live updates, renderer smoke, live browser test).
+
+## Metaphor legend
+
+| Repo thing | City thing |
+|---|---|
+| directory / package | district (flat plate, labeled) |
+| file (or service, in service view) | building; height = `1.1·√SLOC` (true LOC in the panel) |
+| functions | windows (lit windows ≈ functions) |
+| tests / scripts / audit | separate zones at reduced scale; excluded from product risk |
+| non-code files | flat "archive" lots (hidden by default) |
+| import coupling | elevated roads with traffic particles (direction = import direction) |
+| third-party packages, runtime systems | bridges to the outer island (runtime systems are *inferred* from literal evidence) |
+| issues (complexity, broken imports) | dark / flickering windows, smoke, sparks |
+| risk | amber = watch, red + lean + sway + roof beacon = high. Amber and red are used **only** for risk |
+| live edit | cyan pulse = new/edited, red pulse + crumble = deleted |
+
+Interaction: click a building for the detail panel, `/` to search (fly-to), layers, filters, color modes (zone / owner / churn / language), minimap, top-10 riskiest with a tour, low-quality mode, a risk heat-map layer, and a file-level / service-level toggle (default: file-level when fewer than ~20 services are detected).
+
+![detail](docs/img/detail-go_pra_engine_parse_py.png)
+![heat](docs/img/heat-overview.png)
+
+## Risk formula
+
+Per file (0–100), transparent and configurable:
+
+```
+score = max( 100 · Σ(wᵢ·nᵢ) / Σ(w of factors that have data),   40 · max(n_complexity, n_size, n_failingTests) )
+```
+
+| factor | weight | normalization `nᵢ` (0..1) |
+|---|---|---|
+| complexity (max McCabe) | .22 | absolute ramp 5 → 15 |
+| size (SLOC) | .12 | absolute ramp 150 → 800 |
+| churn (30 days before the newest commit) | .18 | percentile rank × clamp(raw/5) |
+| coupling (fan-in + fan-out) | .16 | percentile rank × clamp(raw/10) |
+| authors | .05 | min(1, (n−1)/4) |
+| debt (TODO/FIXME markers) | .05 | min(1, markers/5) |
+| test gap (static: no test-zone file imports it) | .12 | 0/1, scaled for trivial files |
+| failing tests | .20 | **no data** unless safely sandboxed (see below) |
+| lint | .10 | **no data** (never run) |
+
+Factors with no data are dropped and the rest re-normalized; the panel lists them. Absolute thresholds mean a healthy repo can look calm. Bands: watch ≥ 35, high ≥ 60, critical ≥ 80. Directory/repo rollup = 0.6·SLOC-weighted mean + 0.4·max (repo score counts product files only).
+
+**Pytest/coverage:** only allowed on a throwaway copy, with no network, a scrubbed env and a timeout. For the demo repo this was **skipped** (its tests need the product's dependencies, which would have to be installed), so failing-tests, lint and coverage show "no data" and the static test-gap factor is used instead.
+
+## JSON schema (summary)
+
+`.cache/<repo>/graph.json` (full reference: [docs/SCHEMA.md](docs/SCHEMA.md)):
+
+- `nodes[]`: `{id, kind: repo|dir|file|function|external, path, lang, role: product|tests|aux, service, metrics{…}, risk{score, level, factors[]}, owners[]}`
+- `edges[]`: `{from, to, kind: import|external|http|process|config, confidence: detected|inferred, evidence[]}`
+- `issues[]`: `{nodeId, source: todo|parse-error|broken-import|complexity, severity, line}`
+- `meta`: repo, commit, zones, services, risk config, git window, `seq`, unparsable files.
+
+`layout.json` holds deterministic treemap rectangles per node plus road/bridge/island geometry. Live updates are `{type:"diff", seq, graph, layout, notes}` messages on `ws://…/live`.
+
+## Live updates
+
+A file watcher re-parses only changed files and pushes a diff; existing buildings never move. New files rise, deleted ones crumble, risk glow/lean shifts smoothly, the camera is untouched. (File-level view only.)
+
+## Performance
+
+See [PERF_LOG.md](PERF_LOG.md). A synthetic 5,000-file / 623k-LOC Python repo analyzes in ~6 s and renders at 60 FPS (vsync cap) on an integrated Intel GPU.
+
+## Known limits
+
+Python gets exact analysis; other languages use regex heuristics (`quality: approximate`). Git renames are not followed. Churn reflects commits, so uncommitted edits change size/complexity/damage but not churn. Time travel is not implemented yet; see [IMPROVEMENT_BACKLOG.md](IMPROVEMENT_BACKLOG.md).

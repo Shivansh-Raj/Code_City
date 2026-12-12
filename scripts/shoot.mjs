@@ -2,8 +2,8 @@
 import { chromium } from "playwright";
 const [url, prefix, ...presets] = process.argv.slice(2);
 const layers = (process.env.LAYERS ?? "").split(",").filter(Boolean); // e.g. LAYERS=heat:1,tests:1
-const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+const browser = await chromium.launch({ args: process.env.GPU ? ["--use-gl=angle", "--use-angle=metal", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }); // GPU=1 uses real Metal; DPR=2 for retina shots
+const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: Number(process.env.DPR ?? 1) });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });

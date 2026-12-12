@@ -72,7 +72,8 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
 
 export function initTop10(ctx: UiCtx) {
   const files = ctx.graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 10);
-  $("top10").innerHTML = `<details open><summary>Top 10 riskiest product files</summary>${files.map((f, i) => `<div class="row" data-go="${esc(f.id)}"><span>${i + 1}. ${esc(f.path.replace(/^pra\//, ""))}</span><b style="color:${levelColor[f.risk!.level]}">${f.risk!.score}</b></div>`).join("")}<button id="tour">▶ tour the top 10</button></details>`;
+  const wasOpen = ($("top10").querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  $("top10").innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Top 10 riskiest product files</summary>${files.map((f, i) => `<div class="row" data-go="${esc(f.id)}"><span>${i + 1}. ${esc(f.path.split("/").slice(-2).join("/"))}</span><b style="color:${levelColor[f.risk!.level]}">${f.risk!.score}</b></div>`).join("")}<button id="tour">▶ tour the top 10</button></details>`;
   $("top10").querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
   $("tour").onclick = () => ctx.tour();
 }
