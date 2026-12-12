@@ -400,7 +400,7 @@ function buildCity(graph: Graph, layout: Layout) {
   // ---- live updates over WebSocket (file-level view) ---------------------------------------------------------
   const toast = (html: string, cls = "") => {
     const el = document.createElement("div"); el.className = "toast " + cls; el.innerHTML = html; $("toasts").appendChild(el);
-    while ($("toasts").children.length > 6) $("toasts").firstChild!.remove();
+    while ($("toasts").children.length > 5) $("toasts").firstChild!.remove();
     setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 600); }, 7000);
   };
   let seq = graph.meta.seq ?? 0;
@@ -432,13 +432,14 @@ function buildCity(graph: Graph, layout: Layout) {
     renderStats(); initTop10(ctx); initSearch(ctx);
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
-    for (const n of u.notes.slice(0, 6)) {
+    for (const n of u.notes.slice(0, 4)) {
       const name = n.id.split("/").slice(-2).join("/");
       if (n.what === "added") toast(`＋ <b>${name}</b> added`, "add");
       else if (n.what === "removed") toast(`✖ <b>${name}</b> deleted`, "del");
       else if (n.what === "risk") toast(`${(n.delta ?? 0) >= 0 ? "▲" : "▼"} <b>${name}</b> risk ${n.from?.toFixed(1)} → ${n.to?.toFixed(1)} (${n.level})`, (n.delta ?? 0) >= 0 ? "up" : "down");
       else if (n.what === "issues") toast(`⚠ <b>${name}</b> damage ${n.from} → ${n.to}`, (n.to ?? 0) > (n.from ?? 0) ? "up" : "down");
     }
+    if (u.notes.length > 4) toast(`… and ${u.notes.length - 4} more changes`);
     (window as any).__city.seq = seq; (window as any).__city.stats = layout.stats;
   };
   if (!isServiceView) {
