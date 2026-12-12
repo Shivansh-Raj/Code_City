@@ -31,6 +31,7 @@ export interface WalkResult {
 /** List candidate files. Uses git (tracked + untracked-not-ignored) so .gitignore is honored; falls back to a manual walk. */
 export function listFiles(root: string, ignoreGlobs: string[]): WalkResult {
   const ignored = makeIgnore(ignoreGlobs);
+  const keepLock = (f: string) => /(^|\/)(package-lock\.json|[^/]*\.lock\.txt)$/.test(f) && !/(^|\/)(node_modules|vendor|dist|build)\//.test(f);
   let files: string[] = [];
   let usedGit = false;
   if (fs.existsSync(path.join(root, ".git"))) {
@@ -47,14 +48,15 @@ export function listFiles(root: string, ignoreGlobs: string[]): WalkResult {
       for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
         const abs = path.join(dir, ent.name);
         const rel = path.relative(root, abs).split(path.sep).join("/");
-        if (ignored(rel) || ignored(rel + "/x")) continue;
+        if (ent.isDirectory() ? ignored(rel) || ignored(rel + "/x") : ignored(rel) && !keepLock(rel)) continue;
         if (ent.isDirectory()) walk(abs);
         else if (ent.isFile()) files.push(rel);
       }
     };
     walk(root);
   }
-  files = files.filter((f) => !ignored(f) && fs.existsSync(path.join(root, f)));
+  // lock files we read for dependency versions stay visible (as archive lots) even though the default ignore hides them as noise
+  files = files.filter((f) => (!ignored(f) || keepLock(f)) && fs.existsSync(path.join(root, f)));
   files = [...new Set(files)].sort();
   return { files, usedGit };
 }

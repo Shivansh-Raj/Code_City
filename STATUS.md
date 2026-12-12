@@ -5,7 +5,7 @@ Read this first after any context loss.
 M1–M7 (analyzer, layout, risk, renderer, interaction, live updates). See CODE_CITY_PLAN.md progress log.
 
 ## In progress
-Part 1 complete (M7 close-out, M8, CLI, README+demo, final visual review). Part 2 loop: cycle 1 = dependency manifests.
+Part 1 complete (M7 close-out, M8, CLI, README+demo, final visual review). Part 2 loop: cycle 1 (dependency manifests) DONE; cycle 2 = API surface (routes + outbound calls).
 
 ## Next
 1. M8 perf (synthetic 5k files) -> PERF_LOG.md

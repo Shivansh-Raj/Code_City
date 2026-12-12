@@ -1,6 +1,6 @@
 # IMPROVEMENT BACKLOG (highest value first)
 1. API surface: routes/endpoints + outbound calls with file:line evidence
-2. Dependency manifests (requirements/pyproject/package.json/lock/go.mod/Cargo) + declared-vs-used
+2. [DONE cycle 1: manifests, lock versions, direct/transitive, unused/undeclared, license from package-lock] TODO: Go/Rust usage, outdated/vulnerable from lock-only data, dependency bridges colored by declared status
 3. Secrets-looking strings flagged (file:line only, never values)
 4. Circular deps, dead code, god files, hubs
 5. Bus-factor + hotspot overlays

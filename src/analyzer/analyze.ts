@@ -8,6 +8,7 @@ import { analyzeApprox, langOf } from "./lang.js";
 import { applyGit, readGit } from "./git.js";
 import { applyRisk } from "../risk.js";
 import { scanRuntime, type RuntimeHit } from "./runtime.js";
+import { analyzeDeps, type ExternalUse } from "./deps.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
 export const ANALYZER_VERSION = "0.1.0";
@@ -338,6 +339,20 @@ export class RepoAnalyzer {
     },
     nodes: sortedNodes, edges: sortedEdges, issues: issues.sort((a, b) => a.id.localeCompare(b.id)),
   };
+  {
+    const uses = { python: new Map() as ExternalUse, node: new Map() as ExternalUse };
+    for (const e of sortedEdges) {
+      if (e.kind !== "external" || !e.to.startsWith("ext:thirdparty:")) continue;
+      const bucket = e.from.endsWith(".py") ? uses.python : uses.node;
+      const name = e.to.slice("ext:thirdparty:".length);
+      (bucket.get(name) ?? bucket.set(name, { files: [] }).get(name)!).files.push(e.from);
+    }
+    const zoneOf = (rel: string) => nodes.get(rel)?.zone ?? topOf(rel);
+    // local modules found by sys.path tricks (not resolvable as imports) are not packages: any .py file or directory name
+    const firstParty = new Set<string>();
+    for (const f of codeFiles) for (const seg of f.replace(/\.py$/, "").split("/")) firstParty.add(seg);
+    graph.meta.deps = analyzeDeps(root, parsed.map((p) => p.rel), uses, zoneOf, firstParty);
+  }
   applyGit(graph, readGit(root, cfg.risk.churnWindowDays));
   applyRisk(graph, cfg);
   return graph;

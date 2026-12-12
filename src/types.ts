@@ -110,6 +110,7 @@ export interface Graph {
     git?: { commits: number; refTime: number }; // refTime = newest commit (unix seconds); time windows are anchored here
     toolReports: Record<string, "used" | "none">;
     risk?: { weightsUsed: Record<string, number>; droppedFactors: string[]; bands: { watch: number; high: number; critical: number } };
+    deps?: import("./analyzer/deps.js").DepsReport; // declared dependencies (manifests/locks) cross-checked against imports
     notes: string[];
   };
   nodes: GraphNode[];

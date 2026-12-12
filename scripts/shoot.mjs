@@ -11,6 +11,7 @@ await page.goto(url);
 await page.waitForFunction(() => window.__city?.ready, null, { timeout: 30000 });
 await page.waitForTimeout(1200);
 for (const [fn, arg] of JSON.parse(process.env.CALLS ?? "[]")) await page.evaluate(([fn, arg]) => window.__cityApi[fn](arg), [fn, arg]);
+for (const sel of (process.env.CLICK ?? "").split("|").filter(Boolean)) await page.click(sel); // CLICK='#deps summary|...'
 for (const l of layers) { const [k, v] = l.split(":"); await page.evaluate(([k, v]) => window.__cityApi.layer(k, v === "1"), [k, v]); }
 for (const p of presets.length ? presets : ["overview"]) {
   await page.evaluate((p) => {

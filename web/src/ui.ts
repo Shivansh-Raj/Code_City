@@ -37,8 +37,10 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
   let body = "";
   if (n.kind === "external") {
     const users = g.edges.filter((e) => e.to === n.id);
+    const decl = n.extCategory === "thirdparty" ? g.meta.deps?.declared.find((x) => x.usedBy.includes(users[0]?.from ?? "\0") && users.some((u) => x.usedBy.includes(u.from))) : undefined;
+    const declHtml = decl ? `<div class="k">declared in ${esc(decl.manifest)}:${decl.line} · ${esc(decl.name)} ${esc(decl.version ?? decl.spec)} · ${decl.scope}${decl.direct ? "" : " · transitive"}${decl.license ? " · license " + esc(decl.license) : ""}</div>` : n.extCategory === "thirdparty" && g.meta.deps?.manifests.length ? `<div class="k"><b>not declared</b> in any manifest or lock file</div>` : "";
     body = `<div class="sub">${n.extCategory}${users.some((u) => u.confidence === "inferred") ? " · <b>inferred</b> from literals/imports" : ""}</div>
-      <h3>Used by ${users.length} files</h3>${users.slice(0, 25).map((u) => `<div>${link(u.from)} <span class="k">line ${u.evidence[0]?.line ?? "?"}: ${esc(u.evidence[0]?.text ?? "")}</span></div>`).join("")}`;
+      ${declHtml}<h3>Used by ${users.length} files</h3>${users.slice(0, 25).map((u) => `<div>${link(u.from)} <span class="k">line ${u.evidence[0]?.line ?? "?"}: ${esc(u.evidence[0]?.text ?? "")}</span></div>`).join("")}`;
   } else {
     const stat = (k: string, v: unknown) => `<div><span class="k">${k}</span><b>${v ?? "n/a"}</b></div>`;
     body = `<div class="sub">${n.kind} · ${n.role ?? ""} zone${n.service ? " · service " + esc(n.service) : ""}${n.quality === "approximate" ? " · <b>approximate metrics</b>" : ""}</div>
@@ -68,6 +70,25 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
   el.innerHTML = `<div class="close" id="d-close">×</div><h2>${esc(n.kind === "function" ? n.name + "()" : n.path === "." ? n.name : n.path)}</h2>${body}`;
   $("d-close").onclick = () => ctx.select(null);
   el.querySelectorAll<HTMLAnchorElement>("a[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); ctx.go(a.dataset.go!); }));
+}
+
+/** Dependency health panel: declared-but-unused and used-but-undeclared packages, from manifests vs. real imports. */
+export function initDeps(ctx: UiCtx) {
+  const host = document.getElementById("deps"); if (!host) return;
+  const d = ctx.graph.meta.deps;
+  const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  if (!d || (!d.declared.length && !d.undeclared.length)) { host.innerHTML = ""; return; }
+  const direct = d.declared.filter((x) => x.direct), unused = direct.filter((x) => x.usage === "not-seen" && x.scope !== "dev");
+  const target = (name: string, files: string[]) => ctx.nodeById.has(`ext:thirdparty:${name}`) ? `ext:thirdparty:${name}` : files[0] ?? "";
+  const row = (label: string, note: string, go: string) => `<div class="row" ${go ? `data-go="${esc(go)}"` : ""}><span>${esc(label)}</span><i class="k">${esc(note)}</i></div>`;
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Dependencies (${direct.length} direct, ${d.declared.length - direct.length} transitive)</summary>
+    <div class="k">from ${d.manifests.map((m) => esc(m.path)).join(", ")}</div>
+    <h3>Declared, no import seen (${unused.length})</h3>${unused.map((x) => row(x.name + (x.version ? " " + x.version : ""), `${x.scope}`, "")).join("") || '<div class="k">none</div>'}
+    <div class="k">static check: may be a plugin or tool that is run, not imported</div>
+    <h3>Imported, not declared (${d.undeclared.length})</h3>${d.undeclared.slice(0, 12).map((x) => row(x.name, `${x.files.length} file(s) · ${x.zones.join(",")}`, target(x.name, x.files))).join("") || '<div class="k">none</div>'}
+    <div class="k">no manifest entry or lock entry matches this import name</div>
+    ${d.notes.map((n) => `<div class="k">${esc(n)}</div>`).join("")}</details>`;
+  host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }
 
 export function initTop10(ctx: UiCtx) {

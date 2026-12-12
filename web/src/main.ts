@@ -9,7 +9,7 @@ import { makeBuildingMaterial, windowGrid } from "./buildingMaterial";
 import { makeComposer, makeMotes, makeSky } from "./effects";
 import { buildConnections } from "./roads";
 import { makeBeacons, makeDamage, type Beacon, type Emitter } from "./damage";
-import { initFilters, initMinimap, initSearch, initTop10, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
+import { initFilters, initMinimap, initSearch, initTop10, initDeps, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
 
 const OWNER_COLORS = ["#38bdf8", "#34d399", "#c084fc", "#f472b6", "#818cf8", "#2dd4bf", "#a3e635", "#22d3ee"]; // no amber/red: reserved for risk
 const LANG_COLORS: Record<string, string> = { python: "#60a5fa", sql: "#c084fc", shell: "#34d399", swift: "#f472b6", typescript: "#22d3ee", javascript: "#a3e635" };
@@ -395,7 +395,8 @@ function buildCity(graph: Graph, layout: Layout) {
     + `<div style="opacity:.55;margin-top:4px">${isServiceView ? "building = service (own files)" : "building = file"} · height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
 
   $("hud").appendChild($("filters"));
-  initSearch(ctx); initTop10(ctx); initFilters(ctx);
+  { const dp = document.createElement("div"); dp.id = "deps"; dp.style.marginTop = "6px"; $("hud").appendChild(dp); }
+  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
 
@@ -431,7 +432,7 @@ function buildCity(graph: Graph, layout: Layout) {
     if (districtsDirty) rebuildDistricts();
     rebuildConn(); placeBuildings(); rebuildFx();
     // keep the panels consistent with the new data
-    renderStats(); initTop10(ctx); initSearch(ctx);
+    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx);
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
     for (const n of u.notes.slice(0, 4)) {
