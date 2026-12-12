@@ -6,6 +6,8 @@ import { RepoAnalyzer } from "./analyzer/analyze.js";
 import { LiveCity } from "./live/live.js";
 import { loadConfig } from "./config.js";
 import { startServer } from "./server.js";
+import { resolveTarget } from "./resolve.js";
+import { fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
 const analyzeOnly = args[0] === "analyze";
@@ -13,11 +15,13 @@ if (analyzeOnly) args.shift();
 const noOpen = args.includes("--no-open");
 const portArg = args.find((a) => a.startsWith("--port="));
 const target = args.find((a) => !a.startsWith("--"));
-if (!target) { console.error("usage: code-city [analyze] <repo-path> [--no-open] [--port=4173]"); process.exit(2); }
+if (!target) { console.error("usage: code-city [analyze] <repo-path | name | owner/name | github-url> [--no-open] [--no-watch] [--port=4173]"); process.exit(2); }
 
 const log = (m: string) => console.error(`[code-city] ${m}`);
 const t0 = Date.now();
-const root = path.resolve(target);
+const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+let root: string;
+try { const r = resolveTarget(target, { cloneDir: path.join(projectDir, "target") }); root = r.root; log(r.note); } catch (e) { console.error(`[code-city] ${(e as Error).message}`); process.exit(2); }
 const cfg = loadConfig(root, log);
 const city = new LiveCity(new RepoAnalyzer(root, { config: cfg, log }), 350, log);
 city.init();
