@@ -44,7 +44,7 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
   } else {
     const stat = (k: string, v: unknown) => `<div><span class="k">${k}</span><b>${v ?? "n/a"}</b></div>`;
     body = `<div class="sub">${n.kind} · ${n.role ?? ""} zone${n.service ? " · service " + esc(n.service) : ""}${n.quality === "approximate" ? " · <b>approximate metrics</b>" : ""}</div>
-      ${n.kind !== "repo" ? `<a class="btn" href="${editorLink(g, n)}">Open in editor</a>` : ""}
+      ${n.kind !== "repo" && !(window as any).__STATIC ? `<a class="btn" href="${editorLink(g, n)}">Open in editor</a>` : ""}
       <div class="grid">${stat("SLOC", m.sloc)}${stat("LOC", m.loc)}${n.kind === "file" ? "" : stat("files", m.codeFiles)}${stat("functions", m.functions)}${stat("max complexity", m.complexity)}
       ${stat("commits", m.churnTotal)}${stat("recent commits", m.churn30d)}${stat("authors", m.authors)}${stat("imports", m.fanOut)}${stat("imported by", m.fanIn)}</div>
       ${n.owners?.length ? `<div class="k">owners: ${n.owners.map((o) => `${esc(o.name)} (${o.commits})`).join(", ")}</div>` : ""}

@@ -6,16 +6,19 @@ import { RepoAnalyzer } from "./analyzer/analyze.js";
 import { LiveCity } from "./live/live.js";
 import { loadConfig } from "./config.js";
 import { startServer } from "./server.js";
+import { buildStaticHtml } from "./export.js";
 import { resolveTarget } from "./resolve.js";
 import { fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
 const analyzeOnly = args[0] === "analyze";
-if (analyzeOnly) args.shift();
+const exportMode = args[0] === "export";
+if (analyzeOnly || exportMode) args.shift();
+const outArg = args.find((a) => a.startsWith("--out="));
 const noOpen = args.includes("--no-open");
 const portArg = args.find((a) => a.startsWith("--port="));
 const target = args.find((a) => !a.startsWith("--"));
-if (!target) { console.error("usage: code-city [analyze] <repo-path | name | owner/name | github-url> [--no-open] [--no-watch] [--port=4173]"); process.exit(2); }
+if (!target) { console.error("usage: code-city [analyze|export]  <repo-path | name | owner/name | github-url> [--no-open] [--no-watch] [--port=4173] [--out=file.html (export)]"); process.exit(2); }
 
 const log = (m: string) => console.error(`[code-city] ${m}`);
 const t0 = Date.now();
@@ -35,7 +38,12 @@ for (const n of graph.nodes) kinds[n.kind] = (kinds[n.kind] ?? 0) + 1;
 log(`analyzed in ${Date.now() - t0}ms: ${JSON.stringify(kinds)} edges=${graph.edges.length} issues=${graph.issues.length} unparsable=${graph.meta.unparsable.length}`);
 log(`layout: ${JSON.stringify(layout.stats)} -> ${outDir}`);
 
-if (!analyzeOnly) {
+if (exportMode) {
+  const out = path.resolve(outArg ? outArg.slice(6) : path.join(outDir, "city.html"));
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, buildStaticHtml(graph, layout, path.join(projectDir, "web/dist")));
+  log(`static city written: ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB) - open it in a browser, no server needed`);
+} else if (!analyzeOnly) {
   const { url } = await startServer(city, portArg ? Number(portArg.split("=")[1]) : 4173);
   if (!args.includes("--no-watch")) { await city.start(); city.on("update", (u) => log(`live update #${u.seq}: +${u.files.added.length} ~${u.files.changed.length} -${u.files.removed.length} (${u.took.analyzeMs}ms)`)); log("watching for changes"); }
   log(`city is live at ${url}`);

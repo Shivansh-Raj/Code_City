@@ -9,6 +9,7 @@ A live 3D night-city of a software repository. Every building, road and flickeri
 ```bash
 npm install
 npx code-city <repo-path | name | owner/name | github-url>     # analyze, serve, open the browser, watch for changes
+npx code-city export <repo> [--out=city.html]   # one self-contained HTML file (no server; absolute paths removed)
 # options: --no-open  --no-watch  --port=4173      (also: npm run analyze -- <repo> writes .cache/<repo>/graph.json)
 ```
 
@@ -84,6 +85,10 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 - **Structure panel + color mode**: import cycles (Tarjan SCC over product imports), duplicated blocks (whitespace-insensitive 6-line windows), files with no static importer (entry points and dynamically loaded plugins look like this too, and the panel says so) and hubs.
 
 - **People & hotspots panel + color mode**: per-author footprint, key-person files (one author wrote >= 90% of an important file) and hotspots (change frequency x complexity). Only shown when git history exists.
+
+## Sharing
+
+`code-city export <repo>` writes `.cache/<repo>/city.html`: the whole client, graph and layout in a single file (3.4 MB for the demo repo) that opens from disk. It is a snapshot (no live updates, no "open in editor"). The **📷 save PNG** button in the HUD saves the current view.
 
 ## Live updates
 

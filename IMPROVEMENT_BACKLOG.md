@@ -6,7 +6,7 @@
 5. [DONE cycle 5: key-person list, hotspots, hotspot color mode, author footprint] TODO: author aliases merge, per-directory bus factor on the district plate. Bus-factor + hotspot overlays
 6. [PARTIAL cycle 3: infra panel] TODO: draw infra as its own district, compose service graph as roads
 7. tree-sitter grammars for JS/TS/Go/Java/Rust/SQL/shell
-8. Static export (single HTML + JSON), screenshot button
+8. [DONE cycle 7: `code-city export`, PNG button]
 9. Time travel, commit diff view, "changed since last commit"
 10. Color-blind palette, reduced motion, keyboard shortcuts, bookmarks
 11. District plain-language summary from real metrics

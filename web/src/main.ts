@@ -21,7 +21,8 @@ const setProgress = (p: number, msg: string) => { $("prog").style.width = `${p *
 
 async function main() {
   setProgress(0.1, "fetching graph");
-  const [graph, layout] = await Promise.all([
+  const S = (window as any).__STATIC as { graph: Graph; layout: Layout } | undefined; // set by `code-city export`
+  const [graph, layout] = S ? [S.graph, S.layout] : await Promise.all([
     fetch("/api/graph").then((r) => r.json() as Promise<Graph>),
     fetch("/api/layout").then((r) => r.json() as Promise<Layout>),
   ]);
@@ -384,6 +385,7 @@ function buildCity(graph: Graph, layout: Layout) {
   const m = graph.meta;
   $("hud").innerHTML = `<h1>${m.repo.toUpperCase()} <span id="live" title="live update stream"></span></h1><div class="sub" id="hudstats"></div>
     <button id="viewtoggle" style="margin:4px 0 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer"></button>
+    <button id="shot" title="save the current view as a PNG" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">📷 save PNG</button>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
       ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false]]
@@ -393,6 +395,11 @@ function buildCity(graph: Graph, layout: Layout) {
     $("hudstats").innerHTML = `${layout.stats.buildings} buildings · ${layout.stats.districts} districts<br>${layout.world.roads.filter((r) => r.cls === "product").length} roads · ${layout.world.bridges.length} bridges · ${nHigh} high-risk product files<br>commit ${graph.meta.commit?.slice(0, 8) ?? "n/a"} · ${isServiceView ? "service" : "file"}-level view`;
   };
   renderStats();
+  // screenshot: render, then read the canvas in the same task (the drawing buffer is cleared after compositing)
+  $("shot").onclick = () => {
+    if (bloomOn) composer.render(); else renderer.render(scene, camera);
+    canvas.toBlob((b) => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${graph.meta.repo}-city.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/png");
+  };
   const vt = $("viewtoggle"); vt.textContent = isServiceView ? "view: service-level  ⇄  switch to file-level" : "view: file-level  ⇄  switch to service-level";
   vt.onclick = () => { const u = new URL(location.href); u.searchParams.set("view", isServiceView ? "file" : "service"); location.href = u.toString(); };
   const on = (id: string, fn: (v: boolean) => void) => { $<HTMLInputElement>(id).onchange = (e) => fn((e.target as HTMLInputElement).checked); };
@@ -488,7 +495,8 @@ function buildCity(graph: Graph, layout: Layout) {
     if (u.notes.length > 4) toast(`… and ${u.notes.length - 4} more changes`);
     (window as any).__city.seq = seq; (window as any).__city.stats = layout.stats;
   };
-  if (!isServiceView) {
+  if ((window as any).__STATIC) { $("live").textContent = "static snapshot"; $("live").style.fontSize = "10px"; $("live").style.opacity = "0.7"; }
+  else if (!isServiceView) {
     const live = $("live");
     const connect = () => {
       const ws = new WebSocket(`ws://${location.host}/live`);
