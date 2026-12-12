@@ -36,6 +36,8 @@ export interface Config {
     min: number;
     max: number;
   };
+  /** relative footprint scale per zone role: product is the hero, tests/aux are drawn smaller (heights are NOT scaled) */
+  layout: { roleScale: Record<string, number> };
   /** sandboxed pytest/coverage; see docs. Off unless explicitly enabled. */
   testRun: { enabled: boolean; timeoutSec: number };
 }
@@ -67,7 +69,8 @@ export const DEFAULT_CONFIG: Config = {
     bands: { watch: 35, high: 60, critical: 80 },
     churnWindowDays: 30,
   },
-  height: { mode: "sloc", k: 1.1, min: 1.5, max: 30 },
+  height: { mode: "sloc", k: 1.1, min: 1.5, max: 34 },
+  layout: { roleScale: { product: 1, tests: 0.5, aux: 0.35 } },
   testRun: { enabled: false, timeoutSec: 300 },
 };
 

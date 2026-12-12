@@ -1,0 +1,28 @@
+// Headless screenshot helper: node scripts/shoot.mjs <url> <outPrefix> [preset...]
+import { chromium } from "playwright";
+const [url, prefix, ...presets] = process.argv.slice(2);
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+await page.goto(url);
+await page.waitForFunction(() => window.__city?.ready, null, { timeout: 30000 });
+await page.waitForTimeout(1200);
+for (const p of presets.length ? presets : ["overview"]) {
+  await page.evaluate((p) => {
+    const { camera, controls, bounds } = window.__cityApi;
+    const cx = bounds.x + bounds.w / 2, cz = bounds.z + bounds.d / 2, s = Math.max(bounds.w, bounds.d);
+    const P = {
+      overview: [cx - s * 0.42, s * 0.58, cz + s * 0.7, cx, 0, cz],
+      street: [cx - s * 0.5, s * 0.16, cz + s * 0.55, cx - s * 0.2, 4, cz + s * 0.05],
+      top: [cx, s * 1.3, cz + 0.01, cx, 0, cz],
+    }[p] ?? null;
+    if (P) { camera.position.set(P[0], P[1], P[2]); controls.target.set(P[3], P[4], P[5]); controls.update(); }
+  }, p);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${prefix}-${p}.png` });
+  console.log("wrote", `${prefix}-${p}.png`);
+}
+console.log("page errors:", errors.length ? errors : "none");
+await browser.close();
