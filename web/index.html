@@ -8,6 +8,7 @@
   #hud{top:14px;left:14px;min-width:210px;max-width:300px;overflow-wrap:anywhere}
   #hud h3{font-size:12px;margin:8px 0 3px;color:#9fb3d9}
   #deps h3{font-size:12px;margin:8px 0 3px;color:#9fb3d9}
+  #tt button{background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:2px 9px;cursor:pointer}
   #tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
   #tabs button{background:#101a33;color:#aab8d8;border:1px solid #243a6a;border-radius:12px;padding:2px 9px;font-size:11.5px;cursor:pointer}
   #tabs button b{color:#8fd0ff;font-weight:600}
@@ -50,7 +51,7 @@
   #filters{margin-top:6px}
   #mapbox{left:14px;bottom:14px;padding:4px} #minimap{display:block;width:250px;height:156px;cursor:crosshair}
   .frow{display:flex;justify-content:space-between;gap:8px;margin:3px 0;font-size:12px} .frow select{background:#0b1020;color:#e2e8f0;border:1px solid #26335a;border-radius:4px;max-width:150px}
-  #toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:6;pointer-events:none}
+  #toasts{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:6;pointer-events:none}
   .toast{background:rgba(10,14,26,.88);border:1px solid #2a3a66;border-left:3px solid #5fd4ff;border-radius:8px;padding:6px 12px;font-size:12.5px;transition:opacity .6s}
   .toast.del{border-left-color:#ff4030} .toast.up{border-left-color:#ffb020} .toast.down{border-left-color:#5eead4}
   #live{font-size:11px;font-weight:400;margin-left:6px}
@@ -62,6 +63,9 @@
 <div class="panel" id="legend"></div>
 <div class="panel" id="tip"></div>
 <div id="toasts"></div>
+<div class="panel" id="tt" style="display:none;left:50%;transform:translateX(-50%);bottom:14px;width:min(560px,92vw);z-index:7">
+  <div style="display:flex;align-items:center;gap:10px"><button id="ttplay" title="play the history">▶</button><input id="ttslider" type="range" min="0" max="1" value="1" step="1" disabled style="flex:1"><button id="ttnow">now</button></div>
+  <div id="ttlabel" style="margin-top:6px;font-size:12px"></div></div>
 <div class="panel" id="searchbox"><input id="search" placeholder="search file, function, directory…  ( / )" autocomplete="off"><div id="results"></div></div>
 <div class="panel" id="detail"></div>
 <div class="panel" id="top10"></div>

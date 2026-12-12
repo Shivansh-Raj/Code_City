@@ -128,3 +128,22 @@ export function extendLayout(prev: Layout, g: Graph, cfg: { height: Config["heig
   void added;
   return { layout, diff: { entriesUpsert: upsert, entriesRemove: remove, world, stats, bounds } };
 }
+
+/** Difference between two layouts of the same city (forward or backward in time): changed/new entries and removed ids. */
+export function diffLayouts(a: Layout, b: Layout): LayoutDiff {
+  const entriesUpsert: Record<string, LayoutEntry> = {}, entriesRemove: string[] = [];
+  for (const [id, e] of Object.entries(b.entries)) {
+    const o = a.entries[id];
+    if (!o || o.kind !== e.kind || o.h !== e.h || o.hComplexity !== e.hComplexity || o.rect.x !== e.rect.x || o.rect.z !== e.rect.z || o.rect.w !== e.rect.w || o.rect.d !== e.rect.d) entriesUpsert[id] = e;
+  }
+  for (const id of Object.keys(a.entries)) if (!b.entries[id]) entriesRemove.push(id);
+  return { entriesUpsert, entriesRemove, world: b.world, stats: b.stats, bounds: b.bounds };
+}
+
+/** Apply a LayoutDiff to a layout (pure). */
+export function applyLayoutDiff(l: Layout, d: LayoutDiff): Layout {
+  const entries = { ...l.entries };
+  for (const id of d.entriesRemove) delete entries[id];
+  Object.assign(entries, d.entriesUpsert);
+  return { ...l, entries, world: d.world, stats: d.stats, bounds: d.bounds };
+}

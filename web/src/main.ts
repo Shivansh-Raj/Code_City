@@ -385,6 +385,7 @@ function buildCity(graph: Graph, layout: Layout) {
   const m = graph.meta;
   $("hud").innerHTML = `<h1>${m.repo.toUpperCase()} <span id="live" title="live update stream"></span></h1><div class="sub" id="hudstats"></div>
     <button id="viewtoggle" style="margin:4px 0 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer"></button>
+    <button id="ttbtn" title="scrub through the repo's git history" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">⏱ time travel</button>
     <button id="shot" title="save the current view as a PNG" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">📷 save PNG</button>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
@@ -457,9 +458,7 @@ function buildCity(graph: Graph, layout: Layout) {
     setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 600); }, 7000);
   };
   let seq = graph.meta.seq ?? 0;
-  const applyLive = (u: LiveUpdate) => {
-    if (u.seq !== seq + 1) { location.reload(); return; } // missed a message: resync from scratch
-    seq = u.seq;
+  const applyUpdate = (u: LiveUpdate, quiet = false) => {
     graph = applyGraphDiff(graph, u.graph);
     nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
     ctx.graph = graph; ctx.nodeById = nodeById;
@@ -485,16 +484,70 @@ function buildCity(graph: Graph, layout: Layout) {
     renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx); initPeople(ctx); renderTabs(); rebuildGates();
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
-    for (const n of u.notes.slice(0, 4)) {
+    for (const n of quiet ? [] : u.notes.slice(0, 4)) {
       const name = n.id.split("/").slice(-2).join("/");
       if (n.what === "added") toast(`＋ <b>${name}</b> added`, "add");
       else if (n.what === "removed") toast(`✖ <b>${name}</b> deleted`, "del");
       else if (n.what === "risk") toast(`${(n.delta ?? 0) >= 0 ? "▲" : "▼"} <b>${name}</b> risk ${n.from?.toFixed(1)} → ${n.to?.toFixed(1)} (${n.level})`, (n.delta ?? 0) >= 0 ? "up" : "down");
       else if (n.what === "issues") toast(`⚠ <b>${name}</b> damage ${n.from} → ${n.to}`, (n.to ?? 0) > (n.from ?? 0) ? "up" : "down");
     }
-    if (u.notes.length > 4) toast(`… and ${u.notes.length - 4} more changes`);
-    (window as any).__city.seq = seq; (window as any).__city.stats = layout.stats;
+    if (!quiet && u.notes.length > 4) toast(`… and ${u.notes.length - 4} more changes`);
+    (window as any).__city.stats = layout.stats;
   };
+  let traveling = false, missedLive = false; // while the city shows a past commit, live diffs are held back
+  const applyLive = (u: LiveUpdate) => {
+    if (traveling) { missedLive = true; return; }
+    if (u.seq !== seq + 1) { location.reload(); return; } // missed a message: resync from scratch
+    seq = u.seq;
+    applyUpdate(u);
+    (window as any).__city.seq = seq;
+  };
+
+  // ---- time travel: scrub through sampled commits; the server computes forward/backward diffs in a throwaway clone ------------
+  if (!(window as any).__STATIC && !isServiceView) {
+    type Step = { fwd: LiveUpdate; back: LiveUpdate };
+    let tl: { frames: { sha: string; at: number; author: string; subject: string; files: number }[]; steps: Step[] } | null = null;
+    let idx = 0, run = 0, playTimer: ReturnType<typeof setInterval> | null = null;
+    const bar = $("tt"), label = $("ttlabel"), slider = $<HTMLInputElement>("ttslider"), playBtn = $("ttplay");
+    const show = (i: number) => { const f = tl!.frames[i]; label.innerHTML = `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${f.author} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>`; slider.value = String(i); };
+    const goto = async (target: number) => {
+      const my = ++run; traveling = true;
+      while (idx !== target && my === run) {
+        const dir = target > idx ? 1 : -1, step = dir > 0 ? tl!.steps[idx].fwd : tl!.steps[idx - 1].back;
+        applyUpdate(step, true); idx += dir; show(idx);
+        await new Promise((r) => setTimeout(r, 160));
+      }
+      if (my === run && idx === tl!.frames.length - 1) { traveling = false; if (missedLive) location.reload(); }
+    };
+    const stopPlay = () => { if (playTimer) clearInterval(playTimer); playTimer = null; playBtn.textContent = "▶"; };
+    const open = async () => {
+      bar.style.display = "block"; label.textContent = "preparing history…";
+      if (!tl) {
+        await fetch("/api/timeline/start", { method: "POST" });
+        for (;;) {
+          const st = await fetch("/api/timeline/status").then((r) => r.json());
+          if (st.state === "error") { label.textContent = `time travel unavailable: ${st.msg}`; return; }
+          if (st.state === "done") break;
+          label.textContent = `${st.msg} (${st.done}/${st.total})`;
+          await new Promise((r) => setTimeout(r, 700));
+        }
+        tl = await fetch("/api/timeline").then((r) => r.json());
+        slider.max = String(tl!.frames.length - 1);
+      }
+      idx = tl!.frames.length - 1; show(idx); slider.disabled = false;
+    };
+    $("ttbtn").onclick = () => { if (bar.style.display === "block") { stopPlay(); if (tl) void goto(tl.frames.length - 1); bar.style.display = "none"; } else void open(); };
+    slider.oninput = () => { stopPlay(); void goto(+slider.value); };
+    $("ttnow").onclick = () => { stopPlay(); if (tl) void goto(tl.frames.length - 1); };
+    playBtn.onclick = () => {
+      if (!tl) return;
+      if (playTimer) { stopPlay(); return; }
+      playBtn.textContent = "❚❚";
+      if (idx >= tl.frames.length - 1) { void goto(0); }
+      playTimer = setInterval(() => { if (!tl || run === -1) return; if (idx >= tl.frames.length - 1) { stopPlay(); return; } void goto(Math.min(tl.frames.length - 1, idx + 1)); }, 1100);
+    };
+    (window as any).__timeTravel = { open: () => open(), goto: (i: number) => goto(i), index: () => idx };
+  } else { $("ttbtn").style.display = "none"; }
   if ((window as any).__STATIC) { $("live").textContent = "static snapshot"; $("live").style.fontSize = "10px"; $("live").style.opacity = "0.7"; }
   else if (!isServiceView) {
     const live = $("live");

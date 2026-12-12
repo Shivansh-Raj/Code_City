@@ -86,6 +86,10 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 
 - **People & hotspots panel + color mode**: per-author footprint, key-person files (one author wrote >= 90% of an important file) and hotspots (change frequency x complexity). Only shown when git history exists.
 
+## Time travel
+
+HUD → **⏱ time travel** scrubs through up to 24 sampled commits (first-parent history). The server checks them out one by one in a **throwaway local clone** under `.cache/` (hooks disabled, nothing executed, the original repo is never touched), analyzes each, and sends forward/backward diffs. Buildings keep their positions, so scrubbing shows files rising and crumbling as history unfolds; "now" returns to the live city (live updates are held back while you are in the past). Needs git history; not available in static exports. For the 118-commit demo repo it takes about 26 s to prepare and moves ~15 MB.
+
 ## Sharing
 
 `code-city export <repo>` writes `.cache/<repo>/city.html`: the whole client, graph and layout in a single file (3.4 MB for the demo repo) that opens from disk. It is a snapshot (no live updates, no "open in editor"). The **📷 save PNG** button in the HUD saves the current view.

@@ -22,3 +22,6 @@ Caveat: 60 FPS is the vsync ceiling; real headroom not measured. Synthetic repo 
 
 ## 2026-12-13 cycle 4 (structure analysis)
 Synthetic 5k files / 623k LOC: analysis 5.7 s -> 8.0 s (CLI-measured) after adding duplicate-block hashing (~2.3 s), cycles (Tarjan, iterative) and orphans (negligible).
+
+## 2026-12-13 cycle 8
+Time-travel timeline, recall-agent, 24 frames: 26.5 s to build (incremental analysis in a clone), 15.2 MB of diffs (forward + backward).
