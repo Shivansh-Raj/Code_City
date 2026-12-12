@@ -1,3 +1,4 @@
+import { redact } from "./secrets.js";
 /**
  * Evidence-based detection of runtime dependencies (external APIs, local DB, child processes) in PRODUCT code.
  * Every hit is a literal match on a specific line, reported as evidence. Edges are labeled `inferred`: a URL literal or an
@@ -23,7 +24,7 @@ export function scanRuntime(text: string): RuntimeHit[] {
   const hits: RuntimeHit[] = [];
   text.split(/\r?\n/).forEach((l, i) => {
     if (l.trim().startsWith("#")) return;
-    for (const rule of RUNTIME_RULES) if (rule.re.test(l)) hits.push({ rule, line: i + 1, text: l.trim().slice(0, 100) });
+    for (const rule of RUNTIME_RULES) if (rule.re.test(l)) hits.push({ rule, line: i + 1, text: redact(l.trim().slice(0, 100)) });
   });
   return hits;
 }

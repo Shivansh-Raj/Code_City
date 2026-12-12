@@ -8,6 +8,8 @@ import { analyzeApprox, langOf } from "./lang.js";
 import { applyGit, readGit } from "./git.js";
 import { applyRisk } from "../risk.js";
 import { RUNTIME_RULES, scanRuntime, type RuntimeHit } from "./runtime.js";
+import { redact, scanSecrets, SECRET_SCAN_FILE, type SecretHit } from "./secrets.js";
+import { scanInfra } from "./infra.js";
 import { scanApi, type Endpoint } from "./api.js";
 import { analyzeDeps, type ExternalUse } from "./deps.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
@@ -77,7 +79,7 @@ export function detectServices(
 export interface Parsed {
   rel: string; lang: string | null; archive: boolean; bytes: number; mtimeMs: number; loc?: number; sloc?: number;
   quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>;
-  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; unparsable?: string;
+  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; secrets?: SecretHit[]; unparsable?: string;
 }
 
 /**
@@ -143,6 +145,7 @@ export class RepoAnalyzer {
           p.approx = analyzeApprox(readText(), lang); p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers; p.quality = "approximate";
         }
         if (!p.archive) { p.runtime = scanRuntime(readText()); p.api = scanApi(readText(), rel, lang); }
+        if ((!p.archive || SECRET_SCAN_FILE.test(rel)) && st.size <= 1_000_000) p.secrets = scanSecrets(readText());
       } catch (e) { p.unparsable = `read failed: ${(e as Error).message}`; }
       this.cache.set(rel, p);
     }
@@ -206,7 +209,11 @@ export class RepoAnalyzer {
       lang: p.lang, archive: p.archive || undefined, service: serviceOf(p.rel), quality: p.quality, metrics: m,
     });
     // markers -> issues
-    p.markers.forEach((mk, i) => issues.push({ id: `todo:${p.rel}:${mk.line}:${i}`, nodeId: p.rel, line: mk.line, severity: 1, source: "todo", message: mk.text }));
+    p.markers.forEach((mk, i) => issues.push({ id: `todo:${p.rel}:${mk.line}:${i}`, nodeId: p.rel, line: mk.line, severity: 1, source: "todo", message: redact(mk.text) }));
+    if (p.secrets?.length) {
+      m.secrets = p.secrets.length;
+      p.secrets.forEach((sc, i) => issues.push({ id: `secret:${p.rel}:${sc.line}:${i}`, nodeId: p.rel, line: sc.line, severity: 5, source: "secret", message: `secret-looking value (${sc.kind}); value not stored` }));
+    }
     if (p.py) {
       if (p.py.error) {
         issues.push({ id: `parse:${p.rel}`, nodeId: p.rel, severity: 3, source: "parse-error", message: p.py.error });
@@ -366,6 +373,7 @@ export class RepoAnalyzer {
     // local modules found by sys.path tricks (not resolvable as imports) are not packages: any .py file or directory name
     const firstParty = new Set<string>();
     for (const f of codeFiles) for (const seg of f.replace(/\.py$/, "").split("/")) firstParty.add(seg);
+    graph.meta.infra = scanInfra(root, parsed.map((p) => p.rel)).slice(0, 2000);
     graph.meta.deps = analyzeDeps(root, parsed.map((p) => p.rel), uses, zoneOf, firstParty);
   }
   applyGit(graph, readGit(root, cfg.risk.churnWindowDays));

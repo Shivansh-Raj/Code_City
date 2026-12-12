@@ -4,6 +4,7 @@
  * call or an explicit client call with a literal URL; `inferred` = a literal that suggests the endpoint (e.g. a bare URL string).
  * Never executes anything; dynamic routes built at runtime are invisible by design (reported as not found, not guessed).
  */
+import { redact } from "./secrets.js";
 export type EndpointKind = "http" | "ws" | "cron" | "cli";
 export interface Endpoint {
   dir: "in" | "out"; kind: EndpointKind; method: string | null; path: string; host?: string;
@@ -25,7 +26,7 @@ export function scanApi(text: string, rel: string, lang: string | null): Endpoin
   lines.forEach((raw, i) => {
     const l = raw.trim(), line = i + 1;
     if (!l || l.startsWith("#") || l.startsWith("//") || l.startsWith("*")) return;
-    const t = l.slice(0, 110);
+    const t = redact(l.slice(0, 110));
     let m: RegExpExecArray | null;
     // ---- inbound ------------------------------------------------------------------------
     if (isPy) {
@@ -48,7 +49,8 @@ export function scanApi(text: string, rel: string, lang: string | null): Endpoin
       if (IGNORE_HOST.test(host) || !host.includes(".")) continue;
       const call = CALLISH.test(l) || (!isPy && /fetch|axios|http/.test(l));
       const mm = /\.(get|post|put|delete|patch|head)\(/.exec(l) ?? /method\s*=\s*["'](\w+)["']/i.exec(l);
-      push({ dir: "out", kind: u[1].startsWith("ws") ? "ws" : "http", method: mm ? mm[1].toUpperCase() : null, path: u[3] || "/", host, line, via: call ? "client call" : "url literal", confidence: call ? "detected" : "inferred", text: t });
+      push({ dir: "out", kind: u[1].startsWith("ws") ? "ws" : "http", method: mm ? mm[1].toUpperCase() : null, path: redact((u[3] || "/").split(/[?#]/)[0]) || "/", host, // query strings are dropped: they are where tokens live
+       line, via: call ? "client call" : "url literal", confidence: call ? "detected" : "inferred", text: t });
     }
   });
   return out;

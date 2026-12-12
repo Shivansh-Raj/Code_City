@@ -13,6 +13,7 @@ export interface Metrics {
   bytes?: number;
   files?: number; // rollup (dirs) or 1
   functions?: number;
+  secrets?: number; // secret-looking lines (values are never stored)
   classes?: number;
   complexity?: number; // file: max function complexity; function: its own; dir: max below
   complexityMean?: number;
@@ -35,7 +36,7 @@ export interface Issue {
   nodeId: string;
   line?: number;
   severity: 1 | 2 | 3 | 4 | 5;
-  source: "todo" | "linter" | "typecheck" | "test" | "complexity" | "parse-error" | "broken-import";
+  source: "todo" | "linter" | "typecheck" | "test" | "complexity" | "parse-error" | "broken-import" | "secret";
   message: string;
 }
 
@@ -111,6 +112,7 @@ export interface Graph {
     toolReports: Record<string, "used" | "none">;
     risk?: { weightsUsed: Record<string, number>; droppedFactors: string[]; bands: { watch: number; high: number; critical: number } };
     api?: import("./analyzer/api.js").Endpoint[]; // API surface (inbound routes/jobs/CLI, outbound calls) with file:line evidence
+    infra?: import("./analyzer/infra.js").InfraItem[]; // Dockerfiles, compose services, CI jobs, k8s kinds, make targets, terraform resources
     deps?: import("./analyzer/deps.js").DepsReport; // declared dependencies (manifests/locks) cross-checked against imports
     notes: string[];
   };

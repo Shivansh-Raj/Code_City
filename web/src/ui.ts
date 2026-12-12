@@ -72,6 +72,31 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
   el.querySelectorAll<HTMLAnchorElement>("a[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); ctx.go(a.dataset.go!); }));
 }
 
+/** Secret-looking strings: only file:line and kind are known to the client; values never leave the analyzer. */
+export function initSecrets(ctx: UiCtx) {
+  const host = document.getElementById("secrets"); if (!host) return;
+  const list = ctx.graph.issues.filter((i) => i.source === "secret");
+  const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  if (!list.length) { host.innerHTML = ""; return; }
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary style="color:#ff8a7a">Secret-looking strings (${list.length})</summary>
+    ${list.slice(0, 30).map((i) => `<div class="row" data-go="${esc(i.nodeId)}"><span>${esc(i.nodeId.split("/").slice(-2).join("/"))}:${i.line}</span><i class="k">${esc(i.message.replace(/^secret-looking value \(|\); value not stored$/g, ""))}</i></div>`).join("")}
+    <div class="k">heuristic (patterns + entropy). Values are never stored or displayed; rotate any that are real. A file with one is rated high risk.</div></details>`;
+  host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
+}
+
+/** Infrastructure panel: Dockerfiles, compose services, CI jobs/schedules, k8s kinds, make targets, terraform resources. */
+export function initInfra(ctx: UiCtx) {
+  const host = document.getElementById("infra"); if (!host) return;
+  const items = ctx.graph.meta.infra ?? [];
+  const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  if (!items.length) { host.innerHTML = ""; return; }
+  const groups = new Map<string, typeof items>();
+  for (const i of items) (groups.get(i.kind) ?? groups.set(i.kind, []).get(i.kind)!).push(i);
+  const label: Record<string, string> = { dockerfile: "Dockerfiles", compose: "Compose services", ci: "CI", k8s: "Kubernetes", make: "Make targets", terraform: "Terraform" };
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Infrastructure (${items.length})</summary>${[...groups].map(([k, list]) => `<h3>${label[k] ?? k} (${list.length})</h3>${list.slice(0, 20).map((i) => `<div class="row" data-go="${esc(i.file)}"><span>${esc(i.name)}</span><i class="k">${esc(i.file.split("/").pop()!)}:${i.line}${i.detail.length ? " · " + esc(i.detail.join(", ").slice(0, 60)) : ""}</i></div>`).join("")}`).join("")}</details>`;
+  host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
+}
+
 /** API surface panel: routes the repo exposes, CLI commands, scheduled jobs and outbound hosts, each with file:line. */
 export function initApi(ctx: UiCtx) {
   const host = document.getElementById("api"); if (!host) return;

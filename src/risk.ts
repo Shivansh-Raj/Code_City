@@ -80,9 +80,11 @@ export function applyRisk(graph: Graph, cfg: Config): void {
     const mean = factors.reduce((s, x) => s + x.contribution, 0);
     const absMax = Math.max(0, ...factors.filter((x) => x.name === "complexity" || x.name === "size" || x.name === "failingTests").map((x) => x.normalized));
     const floor = (bands.watch + 5) * absMax;
-    const score = +Math.min(100, Math.max(mean, floor)).toFixed(1);
+    const secretFloor = (m.secrets ?? 0) > 0 ? bands.high + 5 : 0; // a hard-coded secret-looking value is high risk on its own
+    const score = +Math.min(100, Math.max(mean, floor, secretFloor)).toFixed(1);
     f.risk = { score, level: levelOf(score, bands), factors: factors.sort((a, b) => b.contribution - a.contribution), droppedFactors: [...droppedFinal] };
-    if (floor > mean) f.risk.factors.unshift({ name: "hard-threshold floor", raw: "absolute limit crossed", normalized: absMax, weight: 0, contribution: +(floor - mean).toFixed(2) });
+    if (secretFloor > Math.max(mean, floor)) f.risk.factors.unshift({ name: "secret-looking value", raw: `${m.secrets} line(s)`, normalized: 1, weight: 0, contribution: +(secretFloor - Math.max(mean, floor)).toFixed(2) });
+    else if (floor > mean) f.risk.factors.unshift({ name: "hard-threshold floor", raw: "absolute limit crossed", normalized: absMax, weight: 0, contribution: +(floor - mean).toFixed(2) });
   }
 
   // function-level complexity issues (drive window damage in the renderer)

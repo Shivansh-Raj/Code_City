@@ -78,6 +78,9 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 - **Dependencies panel** (HUD): reads `requirements*.txt/.in`, lock files (`*.lock.txt`, `package-lock.json`), `pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml`. Shows direct vs transitive, versions, scope, license (when the lock has it), declared-but-no-import-seen and imported-but-undeclared packages. Selecting a package on the outer island shows where it is declared.
 - **API surface panel**: HTTP/WebSocket routes the repo exposes (decorators, route tables, express/go routers), scheduled jobs, CLI entry points, and outbound hosts, each with file:line. Buildings that expose routes get a green halo. Pattern-based: routes built dynamically at runtime are not visible, and bare URL literals are labeled *inferred*.
 
+- **Secret-looking strings**: pattern + entropy heuristic over code and config files (`.env`, yaml, json, …). Only `file:line` and a kind label are stored; the value is never kept, logged or sent to the browser, and evidence snippets and URL query strings are redacted. A file with one is rated high risk.
+- **Infrastructure panel**: Dockerfiles, compose services, GitHub/GitLab/CircleCI workflows (jobs, triggers, cron schedules), Kubernetes kinds, Makefile targets and Terraform resources, with file:line. (Panel only; not drawn in the city yet.)
+
 ## Live updates
 
 A file watcher re-parses only changed files and pushes a diff; existing buildings never move. New files rise, deleted ones crumble, risk glow/lean shifts smoothly, the camera is untouched. (File-level view only.)
