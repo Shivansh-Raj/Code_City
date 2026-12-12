@@ -19,3 +19,6 @@ Part 1 complete (M7 close-out, M8, CLI, README+demo, final visual review). Part 
 - `npx tsc --noEmit && npx vitest run`
 - Screenshots: `node scripts/shoot.mjs <url> screenshots/<prefix> overview`
 - Live-change test copies the target to the scratchpad (never edit target/).
+
+
+Cycle 11 (tree-sitter multi-language) DONE. Cycle 12 = SQL/data-flow (tables, migrations) + env var inventory.

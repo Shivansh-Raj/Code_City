@@ -7,6 +7,7 @@ import { LiveCity } from "./live/live.js";
 import { loadConfig } from "./config.js";
 import { startServer } from "./server.js";
 import { buildStaticHtml } from "./export.js";
+import { initTreeSitter } from "./analyzer/treesitter.js";
 import { resolveTarget } from "./resolve.js";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +26,7 @@ const t0 = Date.now();
 const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let root: string;
 try { const r = resolveTarget(target, { cloneDir: path.join(projectDir, "target") }); root = r.root; log(r.note); } catch (e) { console.error(`[code-city] ${(e as Error).message}`); process.exit(2); }
+await initTreeSitter(); // WASM syntax-tree grammars for JS/TS/Go/Java/Rust/C/C++/Ruby/PHP/C#/shell (falls back to regex if unavailable)
 const cfg = loadConfig(root, log);
 const city = new LiveCity(new RepoAnalyzer(root, { config: cfg, log }), 350, log);
 city.init();

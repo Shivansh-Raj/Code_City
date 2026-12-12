@@ -25,3 +25,6 @@ Synthetic 5k files / 623k LOC: analysis 5.7 s -> 8.0 s (CLI-measured) after addi
 
 ## 2026-12-13 cycle 8
 Time-travel timeline, recall-agent, 24 frames: 26.5 s to build (incremental analysis in a clone), 15.2 MB of diffs (forward + backward).
+
+## 2026-12-13 cycle 11 (tree-sitter)
+Code City itself (128 files, 66 code): analysis 0.8 s with WASM grammars (exact AST for JS/TS/Go/Java/Rust/C/C++/C#/Ruby/PHP/shell).

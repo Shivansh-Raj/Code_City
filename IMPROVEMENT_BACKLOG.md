@@ -15,3 +15,7 @@
 14. Label collision avoidance at shallow camera angles
 15. [DONE cycle 6: insight tabs with count badges] TODO: legend collapses to what is currently shown (onboarding legend first-run overlay)
 16. [DONE cycle 6: search covers routes, hosts, deps, infra; secrets deliberately not indexed]
+
+- [x] Cycle 11: tree-sitter grammars (JS/TS/Go/Java/Rust/C/C++/C#/Ruby/PHP/shell)
+- [ ] SQL parsing for tables/migrations (data flow)
+- [ ] Env var / config-key inventory

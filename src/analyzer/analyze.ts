@@ -13,6 +13,8 @@ import { findCycles, findDuplicates, windowHashes, type QualityReport } from "./
 import { analyzePeople } from "./people.js";
 import { scanInfra } from "./infra.js";
 import { scanApi, type Endpoint } from "./api.js";
+import { analyzeTree, treeSitterReady } from "./treesitter.js";
+import { buildImportCtx, resolveImport } from "./imports.js";
 import { analyzeDeps, type ExternalUse } from "./deps.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
@@ -80,7 +82,7 @@ export function detectServices(
 /** One analyzed file; cached between incremental refreshes (keyed by relative path, invalidated by mtime+size). */
 export interface Parsed {
   rel: string; lang: string | null; archive: boolean; bytes: number; mtimeMs: number; loc?: number; sloc?: number;
-  quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>;
+  quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>; tree?: { functions: { name: string; qualname: string; line: number; endLine: number; complexity: number }[]; classes: number };
   markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; secrets?: SecretHit[]; windows?: { h: number; line: number }[]; unparsable?: string;
 }
 
@@ -144,7 +146,10 @@ export class RepoAnalyzer {
             if (f.error) { p.quality = "none"; p.unparsable = f.error; }
           }
         } else if (lang) {
-          p.approx = analyzeApprox(readText(), lang); p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers; p.quality = "approximate";
+          const t = treeSitterReady() ? analyzeTree(readText(), lang, rel) : null;
+          if (t) { p.approx = t; p.tree = { functions: t.functions, classes: t.classes }; p.quality = t.syntaxErrors ? "approximate" : "exact"; }
+          else { p.approx = analyzeApprox(readText(), lang); p.quality = "approximate"; }
+          p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers;
         }
         if (!p.archive) { p.runtime = scanRuntime(readText()); p.api = scanApi(readText(), rel, lang); }
         if ((!p.archive || SECRET_SCAN_FILE.test(rel)) && st.size <= 1_000_000) p.secrets = scanSecrets(readText());
@@ -234,6 +239,18 @@ export class RepoAnalyzer {
         m.functions = p.py.functions.length; m.classes = p.py.classes.length;
         m.complexity = cMax; m.complexitySum = cSum; m.complexityMean = p.py.functions.length ? +(cSum / p.py.functions.length).toFixed(2) : 0;
       }
+    } else if (p.tree) {
+      const seen = new Map<string, number>();
+      let cSum = 0, cMax = 0;
+      for (const f of p.tree.functions) {
+        let id = `${p.rel}#${f.qualname}`;
+        const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
+        nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role: roles.get(top) ?? "aux",
+          lang: p.lang, service: serviceOf(p.rel), quality: p.quality, line: f.line, endLine: f.endLine, metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity } });
+        cSum += f.complexity; cMax = Math.max(cMax, f.complexity);
+      }
+      m.functions = p.tree.functions.length; m.classes = p.tree.classes;
+      m.complexity = cMax; m.complexitySum = cSum; m.complexityMean = p.tree.functions.length ? +(cSum / p.tree.functions.length).toFixed(2) : 0;
     } else if (p.approx) {
       m.complexity = p.approx.complexity; m.functions = 0;
     }
@@ -272,16 +289,23 @@ export class RepoAnalyzer {
       }
     }
   }
+  const goMods: { dir: string; module: string }[] = [];
+  for (const f of files) if (path.basename(f) === "go.mod") { try { const m = /^module\s+(\S+)/m.exec(fs.readFileSync(path.join(root, f), "utf8")); if (m) goMods.push({ dir: dirOf(f) === "." ? "" : dirOf(f), module: m[1] }); } catch { /* unreadable go.mod: imports stay external */ } }
+  const importCtx = buildImportCtx(codeFiles, goMods);
   for (const p of parsed) {
-    if (!p.approx) continue;
+    if (!p.approx || !p.lang) continue;
     for (const imp of p.approx.imports) {
-      if (imp.module.startsWith(".")) {
+      if (imp.module.startsWith(".") && (p.lang === "javascript" || p.lang === "typescript")) {
         const target = path.posix.normalize(path.posix.join(dirOf(p.rel), imp.module));
-        const hit = [target, ...["ts", "tsx", "js", "jsx", "mjs"].map((e) => `${target}.${e}`), ...["ts", "js"].map((e) => `${target}/index.${e}`)].find((c) => nodes.get(c)?.kind === "file");
+        const stem = target.replace(/\.(?:[cm]?js|jsx)$/, ""); // ESM TypeScript writes "./x.js" for x.ts
+        const hit = [target, ...["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"].map((e) => `${stem}.${e}`), ...["ts", "tsx", "js", "jsx"].map((e) => `${target}/index.${e}`)].find((c) => nodes.get(c)?.kind === "file");
         if (hit) { addEdge(p.rel, hit, "import", imp.line, imp.module); continue; }
+        continue; // unresolved relative import: not an external package
       }
-      const pkg = imp.module.startsWith("@") ? imp.module.split("/").slice(0, 2).join("/") : imp.module.split("/")[0];
-      if (!imp.module.startsWith(".")) addEdge(p.rel, ensureExternal(pkg, "thirdparty"), "external", imp.line, imp.module);
+      const r = resolveImport(p.lang, p.rel, imp.module, importCtx);
+      if (!r) continue;
+      if ("files" in r) for (const f of r.files) { if (f !== p.rel && nodes.get(f)?.kind === "file") addEdge(p.rel, f, "import", imp.line, imp.module); }
+      else addEdge(p.rel, ensureExternal(r.external, r.cat), "external", imp.line, imp.module);
     }
   }
 
@@ -385,6 +409,7 @@ export class RepoAnalyzer {
     const uses = { python: new Map() as ExternalUse, node: new Map() as ExternalUse };
     for (const e of sortedEdges) {
       if (e.kind !== "external" || !e.to.startsWith("ext:thirdparty:")) continue;
+      if (!/\.(py|js|jsx|ts|tsx|mjs|cjs)$/.test(e.from)) continue; // Go/Rust/Java externals are not npm or PyPI packages
       const bucket = e.from.endsWith(".py") ? uses.python : uses.node;
       const name = e.to.slice("ext:thirdparty:".length);
       (bucket.get(name) ?? bucket.set(name, { files: [] }).get(name)!).files.push(e.from);
