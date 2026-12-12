@@ -73,6 +73,11 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 
 `layout.json` holds deterministic treemap rectangles per node plus road/bridge/island geometry. Live updates are `{type:"diff", seq, graph, layout, notes}` messages on `ws://…/live`.
 
+## Dependencies and API surface
+
+- **Dependencies panel** (HUD): reads `requirements*.txt/.in`, lock files (`*.lock.txt`, `package-lock.json`), `pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml`. Shows direct vs transitive, versions, scope, license (when the lock has it), declared-but-no-import-seen and imported-but-undeclared packages. Selecting a package on the outer island shows where it is declared.
+- **API surface panel**: HTTP/WebSocket routes the repo exposes (decorators, route tables, express/go routers), scheduled jobs, CLI entry points, and outbound hosts, each with file:line. Buildings that expose routes get a green halo. Pattern-based: routes built dynamically at runtime are not visible, and bare URL literals are labeled *inferred*.
+
 ## Live updates
 
 A file watcher re-parses only changed files and pushes a diff; existing buildings never move. New files rise, deleted ones crumble, risk glow/lean shifts smoothly, the camera is untouched. (File-level view only.)

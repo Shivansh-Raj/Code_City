@@ -1,5 +1,5 @@
 # IMPROVEMENT BACKLOG (highest value first)
-1. API surface: routes/endpoints + outbound calls with file:line evidence
+1. [DONE cycle 2: routes, cron, CLI, outbound hosts, gates] TODO: message queues/websocket servers/gRPC/GraphQL, outbound call method+path joins via variables (needs dataflow)
 2. [DONE cycle 1: manifests, lock versions, direct/transitive, unused/undeclared, license from package-lock] TODO: Go/Rust usage, outdated/vulnerable from lock-only data, dependency bridges colored by declared status
 3. Secrets-looking strings flagged (file:line only, never values)
 4. Circular deps, dead code, god files, hubs

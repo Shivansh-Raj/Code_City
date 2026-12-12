@@ -30,3 +30,10 @@ exactly known carries `confidence: "inferred"`.
 
 ## issues
 `{id, nodeId, line?, severity 1-5, source: todo|linter|typecheck|test|complexity|parse-error|broken-import, message}`.
+
+## `meta.deps` (dependency manifests)
+`{manifests[{path,ecosystem,kind: manifest|lock}], declared[{name,ecosystem,spec,version,scope: runtime|dev|optional,direct,manifest,line,license?,usage: seen|not-seen|unknown,usedBy[]}], undeclared[{name,ecosystem,files,zones}], notes[]}`.
+`usage` is static: `not-seen` means no import of that name was found (it may be a tool or plugin that is run, not imported). Vulnerability/outdated data is not provided.
+
+## `meta.api` (API surface)
+`Endpoint[]`: `{dir: in|out, kind: http|ws|cron|cli, method, path, host?, file, line, via, confidence: detected|inferred, text}`. Outbound hosts that are not known runtime systems also become `system:host:<host>` external nodes with `http` edges.

@@ -1,0 +1,55 @@
+/**
+ * API surface: HTTP routes the repo exposes, outbound calls/URLs it makes, scheduled jobs and CLI entry points.
+ * Pure line-pattern scan of PRODUCT code; every hit carries file:line evidence. `detected` = a framework decorator/route
+ * call or an explicit client call with a literal URL; `inferred` = a literal that suggests the endpoint (e.g. a bare URL string).
+ * Never executes anything; dynamic routes built at runtime are invisible by design (reported as not found, not guessed).
+ */
+export type EndpointKind = "http" | "ws" | "cron" | "cli";
+export interface Endpoint {
+  dir: "in" | "out"; kind: EndpointKind; method: string | null; path: string; host?: string;
+  file: string; line: number; via: string; confidence: "detected" | "inferred"; text: string;
+}
+
+const METHODS = "GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS";
+const SERVERISH = /BaseHTTPRequestHandler|http\.server|HTTPServer|FastAPI|Flask\(|aiohttp\.web|APIRouter|Blueprint|express\(|fastify|net\/http|gin\.|Router\(\)|createServer/;
+const CALLISH = /\b(?:requests|httpx|session|client|aiohttp|urllib\.request|urlopen|Request)\b|\bfetch\(|\baxios\b|\bhttp\.(?:Get|Post|NewRequest)\b|\.(?:get|post|put|delete|patch)\(/;
+const IGNORE_HOST = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|(?:[\w-]+\.)*example\.(?:com|org|net)|[\w.-]*\.example|\{.*\}|.*\.invalid)$|w3\.org$|openxmlformats\.org$|schemas\.|purl\.org$|xmlsoap\.org$|python\.org$|json-schema\.org$/;
+
+export function scanApi(text: string, rel: string, lang: string | null): Endpoint[] {
+  const out: Endpoint[] = [];
+  const serverish = SERVERISH.test(text);
+  const push = (e: Omit<Endpoint, "file">) => { if (out.length < 400) out.push({ file: rel, ...e }); };
+  const lines = text.split(/\r?\n/);
+  const isPy = lang === "python", isJs = lang === "javascript" || lang === "typescript";
+  if (isPy && /(^|\/)__main__\.py$/.test(rel)) push({ dir: "in", kind: "cli", method: "main", path: "python -m " + rel.replace(/\/__main__\.py$/, "").replace(/\//g, "."), line: 1, via: "__main__.py", confidence: "detected", text: "__main__.py" });
+  lines.forEach((raw, i) => {
+    const l = raw.trim(), line = i + 1;
+    if (!l || l.startsWith("#") || l.startsWith("//") || l.startsWith("*")) return;
+    const t = l.slice(0, 110);
+    let m: RegExpExecArray | null;
+    // ---- inbound ------------------------------------------------------------------------
+    if (isPy) {
+      if ((m = /^@\w+(?:\.\w+)*\.(get|post|put|delete|patch|head|options)\(\s*f?["']([^"']+)["']/.exec(l))) push({ dir: "in", kind: "http", method: m[1].toUpperCase(), path: m[2], line, via: "decorator", confidence: "detected", text: t });
+      else if ((m = /^@\w+(?:\.\w+)*\.route\(\s*f?["']([^"']+)["'](.*)/.exec(l))) { const ms = /methods\s*=\s*\[([^\]]*)\]/.exec(m[2]); for (const mm of (ms ? [...ms[1].matchAll(/["'](\w+)["']/g)].map((x) => x[1].toUpperCase()) : ["GET"])) push({ dir: "in", kind: "http", method: mm, path: m[1], line, via: "route decorator", confidence: "detected", text: t }); }
+      else if ((m = /^@\w+(?:\.\w+)*\.websocket\(\s*["']([^"']+)["']/.exec(l))) push({ dir: "in", kind: "ws", method: "WS", path: m[1], line, via: "websocket decorator", confidence: "detected", text: t });
+      else if (/urlpatterns/.test(text) && (m = /^(?:re_)?path\(\s*r?["']([^"']*)["']\s*,/.exec(l))) push({ dir: "in", kind: "http", method: "ANY", path: "/" + m[1].replace(/^\//, ""), line, via: "django urlpatterns", confidence: "detected", text: t });
+      for (const r of l.matchAll(new RegExp(`\\(\\s*["'](${METHODS})["']\\s*,\\s*["'](/[^"']*)["']\\s*\\)`, "g"))) push({ dir: "in", kind: "http", method: r[1], path: r[2], line, via: "route-table literal", confidence: serverish ? "detected" : "inferred", text: t });
+      if (/^\s*(?:schedule\.every\(|[\w.]*scheduler\.add_job\(|@\w+\.(?:scheduled_job|periodic_task)\b|@(?:celery_)?app\.task\b|crontab\()/.test(raw)) push({ dir: "in", kind: "cron", method: "job", path: t, line, via: "scheduler call", confidence: "detected", text: t });
+      if ((m = /\b(?:sub|subs|subparsers|\w+s)\.add_parser\(\s*["']([\w-]+)["']/.exec(l)) || (m = /\badd_parser\(\s*["']([\w-]+)["']/.exec(l))) push({ dir: "in", kind: "cli", method: "cmd", path: m[1], line, via: "argparse subcommand", confidence: "detected", text: t });
+      if (/^if\s+__name__\s*==\s*["']__main__["']/.test(l)) push({ dir: "in", kind: "cli", method: "main", path: "python " + rel, line, via: "__main__ guard", confidence: "detected", text: t });
+    }
+    if (isJs && (m = /\b(app|router|server|api|fastify|routes)\.(get|post|put|delete|patch|all)\(\s*["'`](\/[^"'`]*)["'`]/.exec(l))) push({ dir: "in", kind: "http", method: m[2].toUpperCase(), path: m[3], line, via: m[1] + " route call", confidence: "detected", text: t });
+    if (isJs && (m = /\bcron\.schedule\(\s*["'`]([^"'`]+)["'`]/.exec(l))) push({ dir: "in", kind: "cron", method: "job", path: m[1], line, via: "node-cron", confidence: "detected", text: t });
+    if (lang === "go" && (m = /\.(?:HandleFunc|Handle)\(\s*"(\/[^"]*)"/.exec(l))) push({ dir: "in", kind: "http", method: "ANY", path: m[1], line, via: "net/http", confidence: "detected", text: t });
+    if (lang === "go" && (m = /\b\w+\.(GET|POST|PUT|DELETE|PATCH)\(\s*"(\/[^"]*)"/.exec(l))) push({ dir: "in", kind: "http", method: m[1], path: m[2], line, via: "router call", confidence: "detected", text: t });
+    // ---- outbound -----------------------------------------------------------------------
+    for (const u of l.matchAll(/["'`](https?|wss?):\/\/([A-Za-z0-9._-]+)(?::\d+)?([^"'`\s]*)/g)) {
+      const host = u[2].toLowerCase();
+      if (IGNORE_HOST.test(host) || !host.includes(".")) continue;
+      const call = CALLISH.test(l) || (!isPy && /fetch|axios|http/.test(l));
+      const mm = /\.(get|post|put|delete|patch|head)\(/.exec(l) ?? /method\s*=\s*["'](\w+)["']/i.exec(l);
+      push({ dir: "out", kind: u[1].startsWith("ws") ? "ws" : "http", method: mm ? mm[1].toUpperCase() : null, path: u[3] || "/", host, line, via: call ? "client call" : "url literal", confidence: call ? "detected" : "inferred", text: t });
+    }
+  });
+  return out;
+}

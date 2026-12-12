@@ -9,7 +9,7 @@ import { makeBuildingMaterial, windowGrid } from "./buildingMaterial";
 import { makeComposer, makeMotes, makeSky } from "./effects";
 import { buildConnections } from "./roads";
 import { makeBeacons, makeDamage, type Beacon, type Emitter } from "./damage";
-import { initFilters, initMinimap, initSearch, initTop10, initDeps, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
+import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
 
 const OWNER_COLORS = ["#38bdf8", "#34d399", "#c084fc", "#f472b6", "#818cf8", "#2dd4bf", "#a3e635", "#22d3ee"]; // no amber/red: reserved for risk
 const LANG_COLORS: Record<string, string> = { python: "#60a5fa", sql: "#c084fc", shell: "#34d399", swift: "#f472b6", typescript: "#22d3ee", javascript: "#a3e635" };
@@ -205,6 +205,20 @@ function buildCity(graph: Graph, layout: Layout) {
   const rebuildFx = () => { fx.remove(damage.smoke, damage.sparks, beacon); damage.smoke.geometry.dispose(); damage.sparks.geometry.dispose(); beacon.geometry.dispose(); damage = makeDamage(emitters, uTime); beacon = makeBeacons(beacons, uTime); fx.add(damage.smoke, damage.sparks, beacon); };
   const motes = makeMotes({ x: city.x, z: city.z, w: city.w, d: city.d }, uTime); scene.add(motes);
 
+  // ---- gates: a glowing ring on every building that exposes an HTTP/WebSocket route (from file:line evidence) -------------
+  const gateGroup = new THREE.Group(); scene.add(gateGroup);
+  const gateGeo = new THREE.TorusGeometry(1, 0.09, 8, 48), gateMat = new THREE.MeshBasicMaterial({ color: new THREE.Color("#3dffb0").multiplyScalar(2.2), toneMapped: false });
+  const rebuildGates = () => {
+    gateGroup.clear();
+    const files = new Set((graph.meta.api ?? []).filter((e) => e.dir === "in" && (e.kind === "http" || e.kind === "ws")).map((e) => e.file));
+    const list = [...files].map((f) => slotById.get(f)).filter((s): s is Slot => !!s && !s.dying);
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(gateGeo, gateMat, list.length);
+    const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+    list.forEach((s, i) => { const { x, z, w, d } = s.e.rect, r = Math.max(1.0, Math.min(w, d) * 0.62); m4.compose(new THREE.Vector3(x + w / 2, 0.1 + heightOf(s.e) + 0.6, z + d / 2), flat, new THREE.Vector3(r, r, r)); im.setMatrixAt(i, m4); });
+    gateGroup.add(im);
+  };
+
   // ---- districts, archive lots, labels (rebuilt when a live update adds or removes a district) -------------------
   const districtGroup = new THREE.Group(); scene.add(districtGroup);
   let districts: [string, LayoutEntry][] = [];
@@ -254,6 +268,8 @@ function buildCity(graph: Graph, layout: Layout) {
     }
   };
   rebuildDistricts();
+
+  rebuildGates();
 
   // ---- roads, bridges, outer island (rebuilt when the world changes) -------------------------------------------
   const layerVis = { roads: true, tests: false, aux: false, bridges: true, std: false, island: true };
@@ -363,7 +379,7 @@ function buildCity(graph: Graph, layout: Layout) {
     <button id="viewtoggle" style="margin:4px 0 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer"></button>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
-      ["l-island", "outer island", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false]]
+      ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false]]
       .map(([id, t, on]) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${t}</label>`).join("")}</details>`;
   const renderStats = () => {
     const nHigh = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk && n.risk.level !== "healthy" && n.risk.level !== "watch").length;
@@ -378,25 +394,25 @@ function buildCity(graph: Graph, layout: Layout) {
   const api = {
     roads: (v: boolean) => setLayer("roads", v), tests: (v: boolean) => setLayer("tests", v), aux: (v: boolean) => setLayer("aux", v),
     bridges: (v: boolean) => setLayer("bridges", v), std: (v: boolean) => setLayer("std", v), island: (v: boolean) => setLayer("island", v),
-    damage: (v: boolean) => (fx.visible = v), heat: (v: boolean) => (bU.uHeat.value = v ? 1 : 0),
+    damage: (v: boolean) => (fx.visible = v), gates: (v: boolean) => (gateGroup.visible = v), heat: (v: boolean) => (bU.uHeat.value = v ? 1 : 0),
     arch: (v: boolean) => { archiveVisible = v; const a = districtGroup.getObjectByName("archive"); if (a) a.visible = v; },
-    cx: (v: boolean) => { heightMode = v ? "complexity" : "sloc"; for (const s of slots) if (s.id !== null) s.curH = heightOf(s.e); placeBuildings(); rebuildFx(); },
+    cx: (v: boolean) => { heightMode = v ? "complexity" : "sloc"; for (const s of slots) if (s.id !== null) s.curH = heightOf(s.e); placeBuildings(); rebuildFx(); rebuildGates(); },
     low: (v: boolean) => { bloomOn = !v; bU.uSway.value = v ? 0 : 1; motes.visible = !v; renderer.setPixelRatio(v ? 1 : Math.min(devicePixelRatio, 2)); resize(); },
   };
   on("l-roads", api.roads); on("l-tests", api.tests); on("l-aux", api.aux); on("l-bridges", api.bridges); on("l-std", api.std); on("l-island", api.island);
-  on("l-damage", api.damage); on("l-heat", api.heat); on("l-arch", api.arch); on("l-cx", api.cx); on("l-low", api.low);
+  on("l-damage", api.damage); on("l-gates", api.gates); on("l-heat", api.heat); on("l-arch", api.arch); on("l-cx", api.cx); on("l-low", api.low);
 
   const svc = m.services.map((s, i) => `<div><i style="background:${SERVICE_HUES[i % SERVICE_HUES.length]}"></i>${s}</div>`).join("");
   $("legend").innerHTML = `<details open><summary>Legend</summary><b>Product subsystems</b>${svc}<b style="display:block;margin-top:6px">Other zones</b>`
     + m.zones.filter((z) => z.files > 0 && z.role !== "product").map((z) => `<div><i style="background:${colors.get(z.id)}"></i>${z.id} <span style="opacity:.5">${z.role}</span></div>`).join("")
     + `<b style="display:block;margin-top:6px">Outer island</b><div><i style="background:${EXT_COLORS.system}"></i>runtime systems (inferred)</div><div><i style="background:${EXT_COLORS.thirdparty}"></i>third-party packages</div>`
     + `<b style="display:block;margin-top:6px">Risk &amp; damage</b><div><i style="background:#ffa01f"></i>amber windows = watch</div><div><i style="background:#ff2a1a"></i>red windows, lean, beacon = high</div><div><i style="background:#555c70"></i>dark/flickering windows, smoke, sparks = issues</div>`
-    + `<b style="display:block;margin-top:6px">Live changes</b><div><i style="background:#5fd4ff"></i>cyan pulse = new / edited file</div><div><i style="background:#ff4030"></i>red pulse + crumble = deleted file</div>`
+    + `<b style="display:block;margin-top:6px">API surface</b><div><i style="background:#3dffb0"></i>green halo over the roof = exposes HTTP/WS routes</div><b style="display:block;margin-top:6px">Live changes</b><div><i style="background:#5fd4ff"></i>cyan pulse = new / edited file</div><div><i style="background:#ff4030"></i>red pulse + crumble = deleted file</div>`
     + `<div style="opacity:.55;margin-top:4px">${isServiceView ? "building = service (own files)" : "building = file"} · height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
 
   $("hud").appendChild($("filters"));
-  { const dp = document.createElement("div"); dp.id = "deps"; dp.style.marginTop = "6px"; $("hud").appendChild(dp); }
-  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx);
+  for (const id of ["api", "deps"]) { const dp = document.createElement("div"); dp.id = id; dp.style.marginTop = "6px"; $("hud").appendChild(dp); }
+  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
 
@@ -432,7 +448,7 @@ function buildCity(graph: Graph, layout: Layout) {
     if (districtsDirty) rebuildDistricts();
     rebuildConn(); placeBuildings(); rebuildFx();
     // keep the panels consistent with the new data
-    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx);
+    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); rebuildGates();
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
     for (const n of u.notes.slice(0, 4)) {

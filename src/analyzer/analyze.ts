@@ -7,7 +7,8 @@ import { listFiles } from "./walk.js";
 import { analyzeApprox, langOf } from "./lang.js";
 import { applyGit, readGit } from "./git.js";
 import { applyRisk } from "../risk.js";
-import { scanRuntime, type RuntimeHit } from "./runtime.js";
+import { RUNTIME_RULES, scanRuntime, type RuntimeHit } from "./runtime.js";
+import { scanApi, type Endpoint } from "./api.js";
 import { analyzeDeps, type ExternalUse } from "./deps.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
@@ -76,7 +77,7 @@ export function detectServices(
 export interface Parsed {
   rel: string; lang: string | null; archive: boolean; bytes: number; mtimeMs: number; loc?: number; sloc?: number;
   quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>;
-  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; unparsable?: string;
+  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; unparsable?: string;
 }
 
 /**
@@ -141,7 +142,7 @@ export class RepoAnalyzer {
         } else if (lang) {
           p.approx = analyzeApprox(readText(), lang); p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers; p.quality = "approximate";
         }
-        if (!p.archive) p.runtime = scanRuntime(readText());
+        if (!p.archive) { p.runtime = scanRuntime(readText()); p.api = scanApi(readText(), rel, lang); }
       } catch (e) { p.unparsable = `read failed: ${(e as Error).message}`; }
       this.cache.set(rel, p);
     }
@@ -284,6 +285,20 @@ export class RepoAnalyzer {
     }
   }
 
+  // ---- API surface: inbound routes/jobs/CLI, outbound hosts (product code only) -----------------
+  const apiAll: Endpoint[] = [];
+  for (const p of parsed) {
+    if (p.archive || nodes.get(p.rel)?.role !== "product" || !p.api) continue;
+    for (const e of p.api) {
+      apiAll.push(e);
+      if (e.dir !== "out" || !e.host || RUNTIME_RULES.some((r) => r.re.test(e.host + e.path))) continue; // known systems already have a chip
+      const id = `system:host:${e.host}`;
+      if (!nodes.has(id)) nodes.set(id, { id, kind: "external", name: e.host, path: id, parent: null, zone: null, role: null, lang: null, quality: "approximate", extCategory: "system", metrics: {} });
+      addEdge(p.rel, id, "http", e.line, e.text, e.confidence);
+    }
+  }
+  apiAll.sort((a, b) => a.dir.localeCompare(b.dir) || a.file.localeCompare(b.file) || a.line - b.line);
+
   // ---- fan-in / fan-out ----------------------------------------------------------------
   const fanIn = new Map<string, Set<string>>(), fanOut = new Map<string, Set<string>>(), ext = new Map<string, Set<string>>();
   for (const e of edges.values()) {
@@ -335,7 +350,7 @@ export class RepoAnalyzer {
       repo: repoName, root, commit: git(root, ["rev-parse", "HEAD"]), generatedAt: new Date().toISOString(),
       analyzerVersion: ANALYZER_VERSION, configHash: configHash(cfg), defaultView,
       serviceCount: productServices.length, services: productServices, zones, languages, unparsable,
-      toolReports: { pytest: "none", coverage: "none" }, notes: [...new Set(notes)].slice(0, 50),
+      toolReports: { pytest: "none", coverage: "none" }, api: apiAll.slice(0, 3000), notes: [...new Set(notes)].slice(0, 50),
     },
     nodes: sortedNodes, edges: sortedEdges, issues: issues.sort((a, b) => a.id.localeCompare(b.id)),
   };
