@@ -23,6 +23,8 @@ export interface Layout {
   entries: Record<string, LayoutEntry>;
   world: World; // roads, bridges, outer island (externals) and anchors
   height: Config["height"];
+  /** service-level view: one building per service (zones for tests/aux are one building each) */
+  serviceView?: { bounds: Rect; entries: Record<string, LayoutEntry>; world: World; stats: Layout["stats"]; nodes: GraphNode[] };
   stats: { buildings: number; districts: number; archiveLots: number };
 }
 
@@ -93,5 +95,67 @@ export function computeLayout(g: Graph, height: Config["height"], roleScale: Rec
   const r3 = (n: number) => Math.round(n * 1000) / 1000;
   for (const e of Object.values(entries)) e.rect = { x: r3(e.rect.x), z: r3(e.rect.z), w: r3(e.rect.w), d: r3(e.rect.d) };
   const world = computeWorld(g, entries, bounds);
-  return { version: 1, view: "file", bounds, entries, world, height, stats };
+  return { version: 1, view: "file", bounds, entries, world, height, stats, serviceView: computeServiceView(g, height, roleScale) };
+}
+
+/** Aggregate a service's own files (files whose `service` is this id) into a synthetic building node. */
+function serviceNode(g: Graph, sid: string, bands: { watch: number; high: number; critical: number }): GraphNode | null {
+  const files = g.nodes.filter((n) => n.kind === "file" && !n.archive && n.service === sid && n.metrics.sloc !== undefined);
+  if (!files.length) return null;
+  const sum = (k: string) => files.reduce((s, f) => s + ((f.metrics[k] as number) ?? 0), 0);
+  const first = files[0];
+  const owners = new Map<string, number>();
+  for (const f of files) for (const o of f.owners ?? []) owners.set(o.name, (owners.get(o.name) ?? 0) + o.commits);
+  let w = 0, ws = 0, max = 0, worst = "";
+  for (const f of files) if (f.risk) { const x = Math.max(1, f.metrics.sloc ?? 1); w += x; ws += x * f.risk.score; if (f.risk.score > max) { max = f.risk.score; worst = f.id; } }
+  const score = w ? +(0.6 * (ws / w) + 0.4 * max).toFixed(1) : 0;
+  const level = score >= bands.critical ? "critical" : score >= bands.high ? "high" : score >= bands.watch ? "watch" : "healthy";
+  return {
+    id: `service:${sid}`, kind: "dir", name: sid, path: sid, parent: null, zone: first.zone, role: first.role, lang: null, service: sid, isService: true, quality: "none",
+    metrics: { sloc: sum("sloc"), loc: sum("loc"), functions: sum("functions"), codeFiles: files.length, files: files.length, markers: sum("markers"), churnTotal: sum("churnTotal"), churn30d: sum("churn30d"),
+      complexity: Math.max(...files.map((f) => f.metrics.complexity ?? 0)), fanIn: sum("fanIn"), fanOut: sum("fanOut"),
+      lastCommit: files.map((f) => String(f.metrics.lastCommit ?? "")).sort().pop() || undefined },
+    owners: [...owners].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, commits]) => ({ name, commits })),
+    risk: w ? { score, level, droppedFactors: [], factors: [{ name: "worst file", raw: worst, normalized: max / 100, weight: 0.4, contribution: +(0.4 * max).toFixed(2) }, { name: "SLOC-weighted mean", raw: +(ws / w).toFixed(1), normalized: ws / w / 100, weight: 0.6, contribution: +(0.6 * (ws / w)).toFixed(2) }] } : undefined,
+  };
+}
+
+export const SERVICE_HEIGHT_K = 0.42;
+
+/** Service-level layout: each service is one building (windows = functions, height = sqrt(SLOC)); zones group them. */
+export function computeServiceView(g: Graph, height: Config["height"], roleScale: Record<string, number>): NonNullable<Layout["serviceView"]> {
+  const bands = g.meta.risk?.bands ?? { watch: 35, high: 60, critical: 80 };
+  const sids = new Set<string>(g.meta.services);
+  for (const n of g.nodes) if (n.kind === "dir" && n.isService && n.role !== "product") sids.add(n.id);
+  const nodes = [...sids].sort().map((s) => serviceNode(g, s, bands)).filter((n): n is GraphNode => !!n);
+  const byZone = new Map<string, GraphNode[]>();
+  for (const n of nodes) (byZone.get(n.zone!) ?? byZone.set(n.zone!, []).get(n.zone!)!).push(n);
+  const sc = (r: string | null) => roleScale[r ?? "aux"] ?? 1;
+  const zoneTrees: TNode[] = [...byZone].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([zone, list]) => {
+    const kids: TNode[] = list.map((n) => ({ id: n.id, kind: "building" as const, children: [], pad: 0, node: n, w: sc(n.role) * (24 + 7 * Math.sqrt(n.metrics.functions ?? 0) + 1.2 * Math.sqrt(n.metrics.sloc ?? 0)) }));
+    const s = kids.reduce((a, c) => a + c.w, 0);
+    return { id: zone, kind: "zone" as const, children: kids, pad: PAD_ZONE, w: (Math.sqrt(s) + 2 * PAD_ZONE) ** 2 };
+  });
+  const total = zoneTrees.reduce((a, c) => a + c.w, 0);
+  const side = Math.sqrt(total);
+  const bounds: Rect = { x: 0, z: 0, w: side * 1.25, d: side / 1.25 };
+  const entries: Record<string, LayoutEntry> = {};
+  const stats = { buildings: 0, districts: 0, archiveLots: 0 };
+  const place = (t: TNode, rect: Rect, depth: number) => {
+    if (t.kind === "building") {
+      const gap = Math.min(GAP * 1.5, rect.w * 0.2, rect.d * 0.2), m = t.node!.metrics, hs = Math.sqrt(sc(t.node!.role));
+      entries[t.id] = { rect: { x: rect.x + gap, z: rect.z + gap, w: rect.w - 2 * gap, d: rect.d - 2 * gap }, depth, kind: "building",
+        h: +(Math.min(height.max, Math.max(height.min, SERVICE_HEIGHT_K * Math.sqrt(m.sloc ?? 0))) * hs).toFixed(2),
+        hComplexity: +(Math.min(height.max, Math.max(height.min, height.k * 2.2 * Math.sqrt((m.complexity ?? 1) * 6))) * hs).toFixed(2) };
+      stats.buildings++; return;
+    }
+    entries[t.id] = { rect, depth, kind: "zone" }; stats.districts++;
+    const pad = Math.min(t.pad, rect.w * 0.2, rect.d * 0.2);
+    const inner = { x: rect.x + pad, z: rect.z + pad, w: rect.w - 2 * pad, d: rect.d - 2 * pad };
+    for (const { item, rect: r } of squarify(t.children.map((c) => ({ weight: c.w, id: c.id, data: c })), inner)) place(item.data, r, depth + 1);
+  };
+  for (const { item, rect } of squarify(zoneTrees.map((c) => ({ weight: c.w, id: c.id, data: c })), bounds)) place(item.data, rect, 0);
+  const r3 = (n: number) => Math.round(n * 1000) / 1000;
+  for (const e of Object.values(entries)) e.rect = { x: r3(e.rect.x), z: r3(e.rect.z), w: r3(e.rect.w), d: r3(e.rect.d) };
+  return { bounds, entries, world: computeWorld(g, entries, bounds, nodes), stats, nodes };
 }

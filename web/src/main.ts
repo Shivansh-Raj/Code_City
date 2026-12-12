@@ -7,6 +7,12 @@ import { makeBuildingMaterial, windowGrid } from "./buildingMaterial";
 import { makeComposer, makeMotes, makeSky } from "./effects";
 import { buildConnections } from "./roads";
 import { makeBeacons, makeDamage, type Beacon, type Emitter } from "./damage";
+import { initFilters, initMinimap, initSearch, initTop10, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
+
+const OWNER_COLORS = ["#38bdf8", "#34d399", "#c084fc", "#f472b6", "#818cf8", "#2dd4bf", "#a3e635", "#22d3ee"]; // no amber/red: reserved for risk
+const LANG_COLORS: Record<string, string> = { python: "#60a5fa", sql: "#c084fc", shell: "#34d399", swift: "#f472b6", typescript: "#22d3ee", javascript: "#a3e635" };
+const hashStr = (s: string) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const setProgress = (p: number, msg: string) => { $("prog").style.width = `${p * 100}%`; $("loadmsg").textContent = msg; };
@@ -19,7 +25,13 @@ async function main() {
   ]);
   setProgress(0.5, "building city");
   await new Promise((r) => setTimeout(r, 30)); // let the progress bar paint
-  const city = buildCity(graph, layout);
+  // view toggle: ?view=service switches to one-building-per-service (default for repos with >= 20 services, otherwise file-level)
+  const q = new URLSearchParams(location.search).get("view");
+  const view = (q ?? graph.meta.defaultView) === "service" && layout.serviceView ? "service" : "file";
+  const L: Layout = view === "service" ? { ...layout, ...layout.serviceView!, view: "service" as any } : layout;
+  const G: Graph = view === "service" ? { ...graph, nodes: [...graph.nodes, ...layout.serviceView!.nodes] } : graph;
+  (window as any).__view = view;
+  const city = buildCity(G, L);
   setProgress(1, "ready");
   setTimeout(() => { $("loading").style.opacity = "0"; setTimeout(() => $("loading").remove(), 700); }, 150);
   (window as any).__city = { ready: true, stats: city.stats };
@@ -82,6 +94,9 @@ function buildCity(graph: Graph, layout: Layout) {
     issueScore.set(fileId, (issueScore.get(fileId) ?? 0) + is.severity);
   }
 
+  const isServiceView = (layout as any).view === "service";
+  if (isServiceView) for (const [fid, v] of [...issueScore]) { const sv = nodeById.get(fid)?.service; if (sv) issueScore.set(`service:${sv}`, (issueScore.get(`service:${sv}`) ?? 0) + v); }
+
   // ---- buildings ------------------------------------------------------------------------
   const bEntries = Object.entries(layout.entries).filter(([, e]) => e.kind === "building");
   const aEntries = Object.entries(layout.entries).filter(([, e]) => e.kind === "archive");
@@ -108,6 +123,23 @@ function buildCity(graph: Graph, layout: Layout) {
   };
 
   let heightMode: "sloc" | "complexity" = "sloc";
+  let colorMode: ColorMode = "zone";
+  let filter: Filter = { lang: "", risk: "all", recent: 0, author: "" };
+  const refTime = graph.meta.git?.refTime ?? 0;
+  const maxChurn = Math.max(1, ...graph.nodes.map((n) => n.metrics.churn30d ?? 0));
+  const passes = (n: GraphNode) => {
+    if (filter.lang && n.lang !== filter.lang) return false;
+    if (filter.risk !== "all" && (n.risk?.score ?? 0) < graph.meta.risk!.bands[filter.risk]) return false;
+    if (filter.recent && !(n.metrics.lastCommit && Date.parse(String(n.metrics.lastCommit)) / 1000 >= refTime - filter.recent * 86400)) return false;
+    if (filter.author && !n.owners?.some((o) => o.name === filter.author)) return false;
+    return true;
+  };
+  const colorOf = (n: GraphNode): string => {
+    if (colorMode === "owner") return n.owners?.[0] ? OWNER_COLORS[hashStr(n.owners[0].name) % OWNER_COLORS.length] : "#475569";
+    if (colorMode === "churn") return "#" + new THREE.Color("#25406e").lerp(new THREE.Color("#ff4fd8"), Math.pow((n.metrics.churn30d ?? 0) / maxChurn, 0.7)).getHexString();
+    if (colorMode === "language") return LANG_COLORS[n.lang ?? ""] ?? "#94a3b8";
+    return nodeColor(n, graph, colors);
+  };
   let emitters: Emitter[] = [], beacons: Beacon[] = [];
   const placeBuildings = () => {
     emitters = []; beacons = [];
@@ -117,16 +149,16 @@ function buildCity(graph: Graph, layout: Layout) {
       const { x, z, w, d } = e.rect;
       m4.compose(new THREE.Vector3(x + w / 2, 0.1, z + d / 2), q, new THREE.Vector3(w, h, d));
       buildings.setMatrixAt(i, m4);
-      const base = nodeColor(n, graph, colors);
-      c.set(base).multiplyScalar(0.62 + Math.min(0.4, h / 60)); buildings.setColorAt(i, c);
-      const risk = (n.risk?.score ?? 0) / 100, dmg = issueScore.get(id) ?? 0;
-      const grid = windowGrid(w, h, d, n.metrics.functions ?? 0);
+      const base = colorOf(n), on = passes(n);
+      c.set(base).multiplyScalar((0.62 + Math.min(0.4, h / 60)) * (on ? 1 : 0.14)); buildings.setColorAt(i, c);
+      const risk = on ? (n.risk?.score ?? 0) / 100 : 0, dmg = on ? issueScore.get(id) ?? 0 : 0;
+      const grid = windowGrid(w, h, d, on ? n.metrics.functions ?? 0 : 0);
       const seed = ((i * 2654435761) >>> 0) / 4294967296;
       aInfo.setXYZW(i, grid.pLit, risk, seed, 0);
       aDmg.setXY(i, Math.min(0.6, dmg / 14), Math.min(0.4, dmg / 20));
       aGrid.setXYZ(i, grid.colsX, grid.colsZ, grid.floors);
       aDim.setXYZ(i, w, h, d);
-      ec.set(base).lerp(new THREE.Color("#ffffff"), 0.4).multiplyScalar(1.1);
+      ec.set(base).lerp(new THREE.Color("#ffffff"), 0.4).multiplyScalar(on ? 1.1 : 0.25);
       // risk tint on the neon outline: watch = faint amber, high = strong amber, critical = red (amber/red are reserved for risk)
       const bands = graph.meta.risk!.bands;
       if (risk * 100 >= bands.critical) ec.lerp(new THREE.Color("#ff2a1a"), 0.95).multiplyScalar(1.6);
@@ -168,7 +200,7 @@ function buildCity(graph: Graph, layout: Layout) {
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
     spr.scale.set(height * 5.33, height, 1); spr.position.set(x, y0 + height * 0.8 + 1, z); scene.add(spr); labels.push(spr);
   };
-  const maxH = (id: string) => { let h = 0; for (const [k, v] of bEntries) if (k.startsWith(id + "/")) h = Math.max(h, v.h ?? 0); return h; };
+  const maxH = (id: string) => { let h = 0; for (const [k, v] of bEntries) { const p = nodeById.get(k)?.path ?? k; if (p.startsWith(id + "/") || p === id) h = Math.max(h, v.h ?? 0); } return h; };
   for (const [id, e] of districts) {
     if (e.depth > 1) continue;
     const hgt = Math.min(e.depth === 0 ? 5 : 3, Math.max(0, e.rect.w * (e.depth === 0 ? 0.11 : 0.09)));
@@ -205,14 +237,79 @@ function buildCity(graph: Graph, layout: Layout) {
     tip.innerHTML = pick === "b" ? tipHtml(nodeById.get(bEntries[hit!.instanceId!][0])!, issueScore) : chipHtml(graph, layout, conn.chipIds[chip!.instanceId!]);
   });
 
+  // ---- camera animation, selection, UI --------------------------------------------------------
+  let anim: { t0: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; s0: THREE.Vector3; s1: THREE.Vector3 } | null = null;
+  const flyTo = (target: THREE.Vector3, dist: number) => {
+    const dir = new THREE.Vector3(-0.45, 0.55, 0.85).normalize();
+    anim = { t0: performance.now(), dur: 950, p0: camera.position.clone(), p1: target.clone().add(dir.multiplyScalar(dist)), s0: controls.target.clone(), s1: target.clone() };
+  };
+  const resolve = (id: string) => {
+    let n = nodeById.get(id);
+    if (n?.kind === "function") n = nodeById.get(n.parent!);
+    if (!n) return null;
+    const ext = layout.world.external[n.id];
+    if (ext) return { x: ext.rect.x + ext.rect.w / 2, z: ext.rect.z + ext.rect.d / 2, y: ext.h / 2, dist: 22, rect: ext.rect, h: ext.h };
+    const e = layout.entries[n.id] ?? (n.service ? layout.entries[`service:${n.service}`] : undefined);
+    if (!e) return null;
+    const h = e.kind === "building" ? (heightMode === "sloc" ? e.h : e.hComplexity) ?? 1 : 0;
+    return { x: e.rect.x + e.rect.w / 2, z: e.rect.z + e.rect.d / 2, y: h * 0.45, dist: e.kind === "building" ? Math.max(e.rect.w, e.rect.d) * 2.2 + h * 0.9 + 14 : Math.min(150, Math.max(e.rect.w, e.rect.d) * 1.15 + 10), rect: e.rect, h };
+  };
+  const selMat = new THREE.LineBasicMaterial({ color: new THREE.Color("#ffffff").multiplyScalar(2.2) });
+  const selLines = new THREE.LineSegments(new THREE.BufferGeometry(), selMat); selLines.visible = false; scene.add(selLines);
+  let selected: string | null = null;
+  const ctx: UiCtx = {
+    graph, layout, nodeById,
+    go: (id) => { const r = resolve(id); if (r) flyTo(new THREE.Vector3(r.x, r.y, r.z), r.dist); ctx.select(nodeById.get(id)?.kind === "function" ? id : id); },
+    select: (id) => {
+      selected = id; renderDetail(ctx, id);
+      const r = id ? resolve(id) : null;
+      if (!r) { selLines.visible = false; return; }
+      const { x, z, w, d } = r.rect, h = r.h || 0.4, y0 = 0.1, pts: number[] = [];
+      const X = [x, x + w], Z = [z, z + d], Y = [y0, y0 + h + 0.3];
+      for (const yy of Y) for (const [a, b] of [[[X[0], Z[0]], [X[1], Z[0]]], [[X[1], Z[0]], [X[1], Z[1]]], [[X[1], Z[1]], [X[0], Z[1]]], [[X[0], Z[1]], [X[0], Z[0]]]]) pts.push(a[0], yy, a[1], b[0], yy, b[1]);
+      if (r.h) for (const xx of X) for (const zz of Z) pts.push(xx, Y[0], zz, xx, Y[1], zz);
+      selLines.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); selLines.visible = true;
+    },
+    setFilter: (f) => { filter = f; placeBuildings(); rebuildFx(); },
+    setColorMode: (m) => { colorMode = m; placeBuildings(); rebuildFx(); drawMap(); },
+    tour: () => {
+      const ids = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 10).map((n) => n.id);
+      let i = 0; const step = () => { if (i >= ids.length || tourStop) return; ctx.go(ids[i++]); setTimeout(step, 4200); };
+      tourStop = false; step();
+    },
+  };
+  let tourStop = false;
+  const rebuildFx = () => { fx.remove(damage.smoke, damage.sparks, beacon); damage = makeDamage(emitters, uTime); beacon = makeBeacons(beacons, uTime); fx.add(damage.smoke, damage.sparks, beacon); };
+
+  // click selects; double-click flies; click on empty ground selects the district under the cursor
+  let down = { x: 0, y: 0 };
+  canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; tourStop = true; anim = null; });
+  const pickAt = (ev: MouseEvent): string | null => {
+    mouse.set((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObject(buildings)[0], chip = conn.island.visible ? ray.intersectObject(conn.chips)[0] : undefined;
+    if (hit && (!chip || hit.distance < chip.distance)) return bEntries[hit.instanceId!][0];
+    if (chip) return conn.chipIds[chip.instanceId!];
+    const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    if (!p) return null;
+    let best: string | null = null, area = Infinity;
+    for (const [id, e] of districts) if (p.x >= e.rect.x && p.x <= e.rect.x + e.rect.w && p.z >= e.rect.z && p.z <= e.rect.z + e.rect.d && e.rect.w * e.rect.d < area) { best = id; area = e.rect.w * e.rect.d; }
+    return best;
+  };
+  canvas.addEventListener("pointerup", (e) => { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) ctx.select(pickAt(e)); });
+  canvas.addEventListener("dblclick", (e) => { const id = pickAt(e); if (id) ctx.go(id); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") ctx.select(null); });
+
   // ---- HUD, layers, legend ---------------------------------------------------------------------
   const m = graph.meta;
   const nHigh = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk && n.risk.level !== "healthy" && n.risk.level !== "watch").length;
-  $("hud").innerHTML = `<h1>${m.repo.toUpperCase()}</h1><div class="sub">${layout.stats.buildings} buildings · ${layout.stats.districts} districts<br>${layout.world.roads.filter((r) => r.cls === "product").length} roads · ${layout.world.bridges.length} bridges · ${nHigh} high-risk product files<br>commit ${m.commit?.slice(0, 8) ?? "n/a"} · ${m.defaultView}-level view</div>
-    <details open><summary>Layers</summary>
+  $("hud").innerHTML = `<h1>${m.repo.toUpperCase()}</h1><div class="sub">${layout.stats.buildings} buildings · ${layout.stats.districts} districts<br>${layout.world.roads.filter((r) => r.cls === "product").length} roads · ${layout.world.bridges.length} bridges · ${nHigh} high-risk product files<br>commit ${m.commit?.slice(0, 8) ?? "n/a"} · ${isServiceView ? "service" : "file"}-level view</div>
+    <button id="viewtoggle" style="margin:4px 0 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer"></button>
+    <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
       ["l-island", "outer island", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false]]
       .map(([id, t, on]) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${t}</label>`).join("")}</details>`;
+  const vt = $("viewtoggle"); vt.textContent = isServiceView ? "view: service-level  ⇄  switch to file-level" : "view: file-level  ⇄  switch to service-level";
+  vt.onclick = () => { const u = new URL(location.href); u.searchParams.set("view", isServiceView ? "file" : "service"); location.href = u.toString(); };
   const on = (id: string, fn: (v: boolean) => void) => { $<HTMLInputElement>(id).onchange = (e) => fn((e.target as HTMLInputElement).checked); };
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); bloom.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   const api = {
@@ -230,16 +327,22 @@ function buildCity(graph: Graph, layout: Layout) {
     + m.zones.filter((z) => z.files > 0 && z.role !== "product").map((z) => `<div><i style="background:${colors.get(z.id)}"></i>${z.id} <span style="opacity:.5">${z.role}</span></div>`).join("")
     + `<b style="display:block;margin-top:6px">Outer island</b><div><i style="background:${EXT_COLORS.system}"></i>runtime systems (inferred)</div><div><i style="background:${EXT_COLORS.thirdparty}"></i>third-party packages</div>`
     + `<b style="display:block;margin-top:6px">Risk &amp; damage</b><div><i style="background:#ffa01f"></i>amber windows = watch</div><div><i style="background:#ff2a1a"></i>red windows, lean, beacon = high</div><div><i style="background:#555c70"></i>dark/flickering windows, smoke, sparks = issues</div>`
-    + `<div style="opacity:.55;margin-top:4px">height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
+    + `<div style="opacity:.55;margin-top:4px">${isServiceView ? "building = service (own files)" : "building = file"} · height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
 
+  $("hud").appendChild($("filters"));
+  initSearch(ctx); initTop10(ctx); initFilters(ctx);
+  const drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
+  const drawMap = () => drawMapState(camera.position, controls.target);
   addEventListener("resize", resize); resize();
-  const clock = new THREE.Clock();
+  const clock = new THREE.Clock(); let frame = 0;
   renderer.setAnimationLoop(() => {
-    uTime.value = clock.getElapsedTime(); controls.update();
+    uTime.value = clock.getElapsedTime();
+    if (anim) { const k = Math.min(1, (performance.now() - anim.t0) / anim.dur), e = easeInOut(k); camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.s0, anim.s1, e); if (k >= 1) anim = null; }
+    controls.update(); if ((frame++ & 7) === 0) drawMap();
     for (const l of labels) { const d = l.position.distanceTo(camera.position), s = l.scale.y; (l.material as THREE.SpriteMaterial).opacity = sm(s * 5, s * 12, d) * (1 - sm(260, 520, d)); } // fade near (too big) and far (illegible)
     if (bloomOn) composer.render(); else renderer.render(scene, camera);
   });
-  (window as any).__cityApi = { camera, controls, bounds: world, focus, layer: (name: keyof typeof api, v: boolean) => api[name](v) };
+  (window as any).__cityApi = { camera, controls, bounds: world, focus, select: (id: string | null) => ctx.select(id), go: (id: string) => ctx.go(id), filter: (f: Partial<Filter>) => ctx.setFilter({ ...filter, ...f }), color: (m: ColorMode) => ctx.setColorMode(m), layer: (name: keyof typeof api, v: boolean) => api[name](v) };
   return { stats: layout.stats };
 }
 

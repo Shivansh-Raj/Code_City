@@ -45,6 +45,7 @@ export function readGit(root: string, windowDays: number, maxCommits = 20000): G
 /** Attach churn/authors to file nodes. Untracked or never-committed files get zeros (they are new work). */
 export function applyGit(graph: Graph, info: GitInfo): void {
   graph.meta.toolReports.git = info.available ? "used" : "none";
+  if (info.available) graph.meta.git = { commits: info.commitCount, refTime: info.refTime };
   if (!info.available) { graph.meta.notes.push(`git history unavailable (${info.reason ?? "no commits"}): churn and authors factors have no data`); return; }
   graph.meta.notes.push(`git: ${info.commitCount} commits analyzed; churn window anchored at newest commit ${new Date(info.refTime * 1000).toISOString().slice(0, 10)}`);
   for (const n of graph.nodes) {

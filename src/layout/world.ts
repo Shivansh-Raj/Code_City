@@ -31,8 +31,8 @@ const CHIP = 3.2, CHIP_GAP = 1.3, ISLAND_PAD = 2.2, ISLAND_GAP = 18, GROUP_GAP =
 const COLS: Record<ExternalEntry["group"], number> = { system: 3, thirdparty: 4, stdlib: 6 };
 
 /** Deterministic: anchors are SLOC-agnostic centroids of building footprints; externals sorted by usage then id. */
-export function computeWorld(g: Graph, entries: Record<string, LayoutEntry>, city: Rect): World {
-  const node = new Map(g.nodes.map((n) => [n.id, n]));
+export function computeWorld(g: Graph, entries: Record<string, LayoutEntry>, city: Rect, extra: GraphNode[] = []): World {
+  const node = new Map([...g.nodes, ...extra].map((n) => [n.id, n]));
   // anchors
   const acc = new Map<string, { x: number; z: number; n: number; h: number }>();
   for (const [id, e] of Object.entries(entries)) {

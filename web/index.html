@@ -20,6 +20,24 @@
   #loading{position:fixed;inset:0;background:#05070d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:10;transition:opacity .6s}
   #loading .bar{width:260px;height:3px;background:#1a2238;border-radius:2px;overflow:hidden}
   #loading .bar i{display:block;height:100%;width:0;background:#38bdf8;transition:width .2s}
+  #searchbox{top:14px;left:50%;transform:translateX(-50%);width:380px;padding:6px 8px}
+  #search{width:100%;box-sizing:border-box;background:#0b1020;color:#e2e8f0;border:1px solid #26335a;border-radius:6px;padding:7px 10px;font:13px inherit;outline:none}
+  #search:focus{border-color:#38bdf8}
+  #results{display:none;margin-top:6px;max-height:50vh;overflow:auto}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:3px 6px;border-radius:4px;cursor:pointer;font-size:12px}
+  .row:hover{background:rgba(120,160,255,.16)} .row i{opacity:.5;font-style:normal} .row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #detail{display:none;right:14px;bottom:14px;width:370px;max-height:calc(100vh - 28px);overflow:auto;z-index:4}
+  #detail h2{font-size:14px;margin:0 22px 2px 0;word-break:break-all} #detail h3{font-size:12px;margin:10px 0 3px;opacity:.85}
+  #detail .sub,#detail .k{opacity:.65;font-size:11.5px} #detail a{color:#7dd3fc;text-decoration:none;word-break:break-all} #detail a:hover{text-decoration:underline}
+  #detail .close{position:absolute;right:12px;top:6px;cursor:pointer;font-size:18px;opacity:.7}
+  #detail .btn{display:inline-block;margin:6px 0;padding:3px 10px;border:1px solid #38bdf8;border-radius:5px}
+  #detail .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;margin:4px 0} #detail .grid div{display:flex;justify-content:space-between}
+  .bar{position:relative;display:flex;justify-content:space-between;font-size:12px;padding:1px 4px;margin:1px 0} .bar u{position:absolute;left:0;bottom:0;height:2px;background:#ffb020;opacity:.7}
+  #top10{bottom:14px;left:14px;width:250px;max-height:40vh;overflow:auto;bottom:182px}
+  #top10 button{margin-top:6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer}
+  #filters{margin-top:6px}
+  #mapbox{left:14px;bottom:14px;padding:4px} #minimap{display:block;width:250px;height:156px;cursor:crosshair}
+  .frow{display:flex;justify-content:space-between;gap:8px;margin:3px 0;font-size:12px} .frow select{background:#0b1020;color:#e2e8f0;border:1px solid #26335a;border-radius:4px;max-width:150px}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -27,5 +45,10 @@
 <div class="panel" id="hud"></div>
 <div class="panel" id="legend"></div>
 <div class="panel" id="tip"></div>
+<div class="panel" id="searchbox"><input id="search" placeholder="search file, function, directory…  ( / )" autocomplete="off"><div id="results"></div></div>
+<div class="panel" id="detail"></div>
+<div class="panel" id="top10"></div>
+<div id="filters"></div>
+<div class="panel" id="mapbox"><canvas id="minimap" width="240" height="150"></canvas></div>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

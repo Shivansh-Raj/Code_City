@@ -33,12 +33,42 @@ describe.skipIf(!hasDist)("renderer smoke", () => {
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(url);
     await page.waitForFunction(() => (window as any).__city?.ready, null, { timeout: 30000 });
-    await page.waitForTimeout(800);
+    await page.waitForSelector("#loading", { state: "detached", timeout: 15000 }); // overlay fades out after ready
+    await page.waitForTimeout(500);
     const stats = await page.evaluate(() => (window as any).__city.stats);
     expect(stats.buildings).toBe(expected);
     const png = await page.screenshot();
     // blank would be a (near-)uniform image: compare compressed size against a tiny threshold
     expect(png.length).toBeGreaterThan(15000);
     expect(errors).toEqual([]);
+    await page.close(); // software-rendered WebGL is CPU heavy: never leave pages running
   }, 60000);
+
+  it("search finds a file, selecting it opens the detail panel with risk and an editor link; filters and view toggle work", async () => {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(url);
+    await page.waitForSelector("#loading", { state: "detached", timeout: 30000 });
+    await page.fill("#search", "a3");
+    await page.waitForSelector("#results .row");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#detail", { state: "visible" });
+    const html = await page.innerHTML("#detail");
+    expect(html).toContain("pkg/m3/a3.py");
+    expect(html).toContain("Risk");
+    expect(html).toContain("vscode://file/");
+    await page.evaluate(() => (window as any).__cityApi.filter({ risk: "high" })); // nothing is high in a tiny clean repo: must not crash
+    await page.evaluate(() => (window as any).__cityApi.color("owner"));
+    await page.evaluate(() => (window as any).__cityApi.layer("heat", true));
+    expect(errors).toEqual([]);
+    // service-level view is a separate, deterministic layout selected by ?view=service
+    await page.goto(url + "/?view=service");
+    await page.waitForFunction(() => (window as any).__city?.ready);
+    expect(await page.evaluate(() => (window as any).__view)).toBe("service");
+    const sb = await page.evaluate(() => (window as any).__city.stats.buildings);
+    expect(sb).toBe(9); // 8 services (one file each in this fixture) + the tests zone building
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 90000);
 });

@@ -106,6 +106,7 @@ export interface Graph {
     zones: { id: string; role: ZoneRole; sloc: number; files: number }[];
     languages: Record<string, number>; // sloc per language
     unparsable: { path: string; reason: string }[];
+    git?: { commits: number; refTime: number }; // refTime = newest commit (unix seconds); time windows are anchored here
     toolReports: Record<string, "used" | "none">;
     risk?: { weightsUsed: Record<string, number>; droppedFactors: string[]; bands: { watch: number; high: number; critical: number } };
     notes: string[];

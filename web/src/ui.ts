@@ -1,0 +1,135 @@
+import type { Graph, GraphNode, Issue } from "../../src/types";
+import type { Layout } from "../../src/layout/layout";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+export interface UiCtx {
+  graph: Graph;
+  layout: Layout;
+  nodeById: Map<string, GraphNode>;
+  /** node id (file, dir, function, external) -> fly there and select it */
+  go: (id: string) => void;
+  select: (id: string | null) => void;
+  setFilter: (f: Filter) => void;
+  setColorMode: (m: ColorMode) => void;
+  tour: () => void;
+}
+export type ColorMode = "zone" | "owner" | "churn" | "language";
+export interface Filter { lang: string; risk: "all" | "watch" | "high"; recent: number; author: string }
+
+/** The editor link: vscode://file/<abs path>:<line>. Opens the file in VS Code (configurable scheme not needed for the local tool). */
+export const editorLink = (g: Graph, n: GraphNode) => `vscode://file/${encodeURI(g.meta.root + "/" + n.path)}${n.line ? ":" + n.line : ""}`;
+
+const levelColor: Record<string, string> = { healthy: "#5eead4", watch: "#ffb020", high: "#ff6a1a", critical: "#ff2a1a" };
+
+export function renderDetail(ctx: UiCtx, id: string | null) {
+  const el = $("detail");
+  if (!id) { el.style.display = "none"; return; }
+  const g = ctx.graph, n = ctx.nodeById.get(id);
+  el.style.display = "block";
+  if (!n) { // external chip id
+    el.innerHTML = `<div class="close" id="d-close">×</div><h2>${esc(id)}</h2>`; $("d-close").onclick = () => ctx.select(null); return;
+  }
+  const m = n.metrics, r = n.risk;
+  const issues: Issue[] = g.issues.filter((i) => i.nodeId === n.id || (n.kind === "file" && ctx.nodeById.get(i.nodeId)?.parent === n.id));
+  const link = (target: string, label = target) => `<a href="#" data-go="${esc(target)}">${esc(label)}</a>`;
+  let body = "";
+  if (n.kind === "external") {
+    const users = g.edges.filter((e) => e.to === n.id);
+    body = `<div class="sub">${n.extCategory}${users.some((u) => u.confidence === "inferred") ? " · <b>inferred</b> from literals/imports" : ""}</div>
+      <h3>Used by ${users.length} files</h3>${users.slice(0, 25).map((u) => `<div>${link(u.from)} <span class="k">line ${u.evidence[0]?.line ?? "?"}: ${esc(u.evidence[0]?.text ?? "")}</span></div>`).join("")}`;
+  } else {
+    const stat = (k: string, v: unknown) => `<div><span class="k">${k}</span><b>${v ?? "n/a"}</b></div>`;
+    body = `<div class="sub">${n.kind} · ${n.role ?? ""} zone${n.service ? " · service " + esc(n.service) : ""}${n.quality === "approximate" ? " · <b>approximate metrics</b>" : ""}</div>
+      ${n.kind !== "repo" ? `<a class="btn" href="${editorLink(g, n)}">Open in editor</a>` : ""}
+      <div class="grid">${stat("SLOC", m.sloc)}${stat("LOC", m.loc)}${n.kind === "file" ? "" : stat("files", m.codeFiles)}${stat("functions", m.functions)}${stat("max complexity", m.complexity)}
+      ${stat("commits", m.churnTotal)}${stat("recent commits", m.churn30d)}${stat("authors", m.authors)}${stat("imports", m.fanOut)}${stat("imported by", m.fanIn)}</div>
+      ${n.owners?.length ? `<div class="k">owners: ${n.owners.map((o) => `${esc(o.name)} (${o.commits})`).join(", ")}</div>` : ""}
+      ${m.lastCommit ? `<div class="k">last change ${String(m.lastCommit).slice(0, 10)}</div>` : ""}`;
+    if (r) {
+      body += `<h3>Risk <span style="color:${levelColor[r.level]}">${r.score} · ${r.level}</span></h3>`
+        + r.factors.map((f) => `<div class="bar"><span>${esc(f.name)}${f.raw !== null && typeof f.raw !== "object" ? ` <i>(${esc(String(f.raw))})</i>` : ""}</span><u style="width:${Math.min(100, f.contribution * 2.2)}%"></u><b>${f.contribution.toFixed(1)}</b></div>`).join("")
+        + (r.droppedFactors.length ? `<div class="k">no data (dropped): ${r.droppedFactors.join(", ")}</div>` : "");
+    }
+    if (n.kind === "file") {
+      const fns = g.nodes.filter((x) => x.kind === "function" && x.parent === n.id).sort((a, b) => (b.metrics.complexity ?? 0) - (a.metrics.complexity ?? 0)).slice(0, 6);
+      if (fns.length) body += `<h3>Most complex functions</h3>` + fns.map((f) => `<div>${link(f.id, f.name)} <span class="k">cx ${f.metrics.complexity} · lines ${f.line}-${f.endLine}</span></div>`).join("");
+      const out = g.edges.filter((e) => e.from === n.id), inn = g.edges.filter((e) => e.to === n.id);
+      body += `<h3>Imports (${out.length})</h3>` + out.slice(0, 14).map((e) => `<div>${link(e.to, e.to.replace(/^ext:\w+:|^system:/, ""))} <span class="k">${ctx.nodeById.get(e.to)?.extCategory ?? e.kind}${e.confidence === "inferred" ? " · inferred" : ""}</span></div>`).join("") + (out.length > 14 ? `<div class="k">… ${out.length - 14} more</div>` : "")
+        + `<h3>Imported by (${inn.length})</h3>` + inn.slice(0, 14).map((e) => `<div>${link(e.from)}</div>`).join("") + (inn.length > 14 ? `<div class="k">… ${inn.length - 14} more</div>` : "");
+    }
+    if (n.kind === "dir" || n.kind === "repo") {
+      const files = g.nodes.filter((x) => x.kind === "file" && x.risk && (n.kind === "repo" ? x.role === "product" : n.id.startsWith("service:") ? x.service === n.service : x.path.startsWith(n.path + "/"))).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 6);
+      body += `<h3>Riskiest files here</h3>` + files.map((f) => `<div>${link(f.id, f.name)} <span class="k" style="color:${levelColor[f.risk!.level]}">${f.risk!.score}</span></div>`).join("");
+    }
+    if (issues.length) body += `<h3>Issues (${issues.length})</h3>` + issues.slice(0, 12).map((i) => `<div class="k">sev ${i.severity} · ${i.source}${i.line ? " · line " + i.line : ""}: ${esc(i.message)}</div>`).join("") + (issues.length > 12 ? `<div class="k">… ${issues.length - 12} more</div>` : "");
+  }
+  el.innerHTML = `<div class="close" id="d-close">×</div><h2>${esc(n.kind === "function" ? n.name + "()" : n.path === "." ? n.name : n.path)}</h2>${body}`;
+  $("d-close").onclick = () => ctx.select(null);
+  el.querySelectorAll<HTMLAnchorElement>("a[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); ctx.go(a.dataset.go!); }));
+}
+
+export function initTop10(ctx: UiCtx) {
+  const files = ctx.graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 10);
+  $("top10").innerHTML = `<details open><summary>Top 10 riskiest product files</summary>${files.map((f, i) => `<div class="row" data-go="${esc(f.id)}"><span>${i + 1}. ${esc(f.path.replace(/^pra\//, ""))}</span><b style="color:${levelColor[f.risk!.level]}">${f.risk!.score}</b></div>`).join("")}<button id="tour">▶ tour the top 10</button></details>`;
+  $("top10").querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
+  $("tour").onclick = () => ctx.tour();
+}
+
+export function initSearch(ctx: UiCtx) {
+  type Item = { id: string; label: string; sub: string; key: string };
+  const items: Item[] = ctx.graph.nodes.filter((n) => !n.id.startsWith("service:") && (n.kind === "file" || n.kind === "dir" || n.kind === "function" || (n.kind === "external" && n.extCategory !== "stdlib")))
+    .map((n) => ({ id: n.id, label: n.kind === "function" ? n.name + "()" : n.kind === "external" ? n.name : n.path, sub: n.kind === "function" ? n.path : n.kind, key: (n.name + " " + n.path).toLowerCase() }));
+  const input = $<HTMLInputElement>("search"), box = $("results");
+  let cur: Item[] = [];
+  const run = () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q) { box.style.display = "none"; return; }
+    const rank = (i: Item) => (i.key.startsWith(q) ? 0 : i.key.split(/[\s/._-]/).some((w) => w.startsWith(q)) ? 1 : i.key.includes(q) ? 2 : 9) + (i.sub === "function" ? 0.5 : 0);
+    cur = items.map((i) => [i, rank(i)] as const).filter(([, r]) => r < 9).sort((a, b) => a[1] - b[1] || a[0].label.length - b[0].label.length).slice(0, 12).map(([i]) => i);
+    box.style.display = cur.length ? "block" : "none";
+    box.innerHTML = cur.map((i, k) => `<div class="row" data-k="${k}"><span>${esc(i.label)}</span><i>${esc(i.sub)}</i></div>`).join("");
+    box.querySelectorAll<HTMLElement>("[data-k]").forEach((e) => (e.onclick = () => { ctx.go(cur[+e.dataset.k!].id); box.style.display = "none"; }));
+  };
+  input.oninput = run;
+  input.onkeydown = (e) => { if (e.key === "Enter" && cur[0]) { ctx.go(cur[0].id); box.style.display = "none"; input.blur(); } if (e.key === "Escape") { box.style.display = "none"; input.blur(); } };
+  addEventListener("keydown", (e) => { if (e.key === "/" && document.activeElement !== input) { e.preventDefault(); input.focus(); } });
+}
+
+export function initFilters(ctx: UiCtx) {
+  const g = ctx.graph;
+  const langs = Object.keys(g.meta.languages).sort();
+  const authors = [...new Set(g.nodes.flatMap((n) => n.owners?.map((o) => o.name) ?? []))].sort();
+  const sel = (id: string, opts: [string, string][]) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>`;
+  $("filters").innerHTML = `<details><summary>Filters &amp; color</summary>
+    <div class="frow">language ${sel("f-lang", [["", "all"], ...langs.map((l) => [l, l] as [string, string])])}</div>
+    <div class="frow">risk ${sel("f-risk", [["all", "all"], ["watch", "watch and above"], ["high", "high and above"]])}</div>
+    <div class="frow">changed ${sel("f-recent", [["0", "any time"], ["3", "last 3 days"], ["7", "last 7 days"], ["14", "last 14 days"]])}</div>
+    <div class="frow">author ${sel("f-author", [["", "anyone"], ...authors.map((a) => [a, a] as [string, string])])}</div>
+    <div class="frow">color by ${sel("f-color", [["zone", "subsystem / zone"], ["owner", "ownership (top author)"], ["churn", "churn (recent commits)"], ["language", "language"]])}</div></details>`;
+  const apply = () => ctx.setFilter({ lang: $<HTMLSelectElement>("f-lang").value, risk: $<HTMLSelectElement>("f-risk").value as Filter["risk"], recent: +$<HTMLSelectElement>("f-recent").value, author: $<HTMLSelectElement>("f-author").value });
+  for (const id of ["f-lang", "f-risk", "f-recent", "f-author"]) $(id).onchange = apply;
+  $("f-color").onchange = () => ctx.setColorMode($<HTMLSelectElement>("f-color").value as ColorMode);
+}
+
+/** Top-down minimap of the whole world; click to move the camera target. */
+export function initMinimap(ctx: UiCtx, colorOf: (n: GraphNode) => string, moveTo: (x: number, z: number) => void) {
+  const cv = $<HTMLCanvasElement>("minimap"), c = cv.getContext("2d")!;
+  const W = ctx.layout.world.bounds, sc = Math.min(cv.width / W.w, cv.height / W.d);
+  const X = (x: number) => (x - W.x) * sc, Z = (z: number) => (z - W.z) * sc;
+  const base = document.createElement("canvas"); base.width = cv.width; base.height = cv.height;
+  const b = base.getContext("2d")!;
+  for (const [id, e] of Object.entries(ctx.layout.entries)) {
+    if (e.kind === "zone") { b.strokeStyle = "rgba(140,170,255,.35)"; b.strokeRect(X(e.rect.x), Z(e.rect.z), e.rect.w * sc, e.rect.d * sc); }
+    if (e.kind === "building") { const n = ctx.nodeById.get(id)!; b.fillStyle = colorOf(n); b.globalAlpha = 0.85; b.fillRect(X(e.rect.x), Z(e.rect.z), Math.max(1, e.rect.w * sc), Math.max(1, e.rect.d * sc)); b.globalAlpha = 1; }
+  }
+  b.fillStyle = "rgba(160,140,255,.5)";
+  for (const i of ctx.layout.world.islands) b.fillRect(X(i.rect.x), Z(i.rect.z), i.rect.w * sc, i.rect.d * sc);
+  cv.onclick = (e) => { const r = cv.getBoundingClientRect(); moveTo(W.x + ((e.clientX - r.left) * (cv.width / r.width)) / sc, W.z + ((e.clientY - r.top) * (cv.height / r.height)) / sc); };
+  return (cam: { x: number; z: number }, target: { x: number; z: number }) => {
+    c.clearRect(0, 0, cv.width, cv.height); c.drawImage(base, 0, 0);
+    c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(cam.x), Z(cam.z)); c.lineTo(X(target.x), Z(target.z)); c.stroke();
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(X(target.x), Z(target.z), 3, 0, 7); c.fill();
+  };
+}
