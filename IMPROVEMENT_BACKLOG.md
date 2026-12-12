@@ -9,7 +9,7 @@
 8. [DONE cycle 7: `code-city export`, PNG button]
 9. Time travel, commit diff view, "changed since last commit"
 10. [DONE cycle 9: color-blind palette, reduced motion, shortcuts + help, bookmarks] TODO: screen-reader summary of the selected building, focus rings on HUD controls, high-contrast theme
-11. District plain-language summary from real metrics
+11. [DONE cycle 10: template summaries for files/dirs, tested against measured values] TODO: narrated tour reading the summary aloud/in a caption
 12. Weather / time-of-day lighting
 13. Horizon: soften ground/sky seam in low street views
 14. Label collision avoidance at shallow camera angles

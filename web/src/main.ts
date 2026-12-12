@@ -340,7 +340,7 @@ function buildCity(graph: Graph, layout: Layout) {
     const e = layout.entries[n.id] ?? (n.service ? layout.entries[`service:${n.service}`] : undefined);
     if (!e) return null;
     const h = e.kind === "building" ? heightOf(e) : 0;
-    return { x: e.rect.x + e.rect.w / 2, z: e.rect.z + e.rect.d / 2, y: h * 0.45, dist: e.kind === "building" ? Math.max(e.rect.w, e.rect.d) * 3.2 + h * 1.3 + 22 : Math.min(150, Math.max(e.rect.w, e.rect.d) * 1.15 + 10), rect: e.rect, h };
+    return { x: e.rect.x + e.rect.w / 2, z: e.rect.z + e.rect.d / 2, y: h * 0.45, dist: e.kind === "building" ? Math.max(e.rect.w, e.rect.d) * 3.2 + h * 1.3 + 22 : Math.min(240, Math.max(e.rect.w, e.rect.d) * 1.5 + 22 + maxH(n.id) * 1.4), rect: e.rect, h };
   };
   const selLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: new THREE.Color("#ffffff").multiplyScalar(2.2) })); selLines.visible = false; scene.add(selLines);
   let selected: string | null = null;
