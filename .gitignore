@@ -1,0 +1,7 @@
+target/
+node_modules/
+dist/
+.cache/
+*.log
+.DS_Store
+screenshots/tmp/

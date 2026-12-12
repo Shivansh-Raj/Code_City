@@ -1,0 +1,33 @@
+{
+  "name": "code-city",
+  "version": "0.1.0",
+  "description": "Live 3D city visualization of a software repository",
+  "type": "module",
+  "bin": {
+    "code-city": "bin/code-city.mjs"
+  },
+  "scripts": {
+    "analyze": "tsx src/cli.ts analyze",
+    "start": "tsx src/cli.ts",
+    "build:web": "vite build web",
+    "dev:web": "vite web",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "three": "^0.187.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "chokidar": "^6.0.1",
+    "fastify": "^5.12.9",
+    "ws": "^8.23.2"
+  }
+}

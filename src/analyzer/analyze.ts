@@ -1,0 +1,282 @@
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { Config, configHash, loadConfig } from "../config.js";
+import type { Graph, GraphEdge, GraphNode, Issue, Metrics, ZoneRole } from "../types.js";
+import { listFiles } from "./walk.js";
+import { analyzeApprox, langOf } from "./lang.js";
+import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
+
+export const ANALYZER_VERSION = "0.1.0";
+const TEST_DIR_RE = /^(tests?|__tests__|specs?|e2e)$/i;
+
+export interface AnalyzeOptions {
+  config?: Config;
+  log?: (m: string) => void;
+}
+
+const topOf = (p: string) => (p.includes("/") ? p.split("/")[0] : "(root)");
+const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
+
+function git(root: string, args: string[]): string | null {
+  try { return execFileSync("git", ["-C", root, ...args], { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return null; }
+}
+
+/** Decide each top-level directory's role. Product = largest non-test, non-aux code dirs. */
+export function classifyZones(slocByTop: Map<string, number>, cfg: Config): Map<string, ZoneRole> {
+  const roles = new Map<string, ZoneRole>();
+  const candidates: [string, number][] = [];
+  for (const [top, sloc] of slocByTop) {
+    if (cfg.zoneRoles[top]) roles.set(top, cfg.zoneRoles[top]);
+    else if (top === "(root)") roles.set(top, "aux");
+    else if (TEST_DIR_RE.test(top)) roles.set(top, "tests");
+    else if (cfg.auxNames.includes(top.toLowerCase())) roles.set(top, "aux");
+    else candidates.push([top, sloc]);
+  }
+  const max = Math.max(0, ...candidates.map((c) => c[1]));
+  for (const [top, sloc] of candidates) roles.set(top, sloc >= 0.25 * max && sloc > 0 ? "product" : "aux");
+  return roles;
+}
+
+/** Pick service directories (dir paths) among code files. Returns [serviceDirs, coreDirs]. */
+export function detectServices(
+  codeFiles: string[], roles: Map<string, ZoneRole>, cfg: Config,
+): { services: string[]; } {
+  const set = new Set<string>();
+  const productTops = [...roles].filter(([, r]) => r === "product").map(([t]) => t).sort();
+  const codeDirsUnder = (prefix: string) => {
+    const kids = new Map<string, number>();
+    for (const f of codeFiles) {
+      if (!f.startsWith(prefix + "/")) continue;
+      const rest = f.slice(prefix.length + 1);
+      if (rest.includes("/")) kids.set(rest.split("/")[0], (kids.get(rest.split("/")[0]) ?? 0) + 1);
+    }
+    return [...kids.keys()].sort();
+  };
+  if (cfg.serviceRoots.length) {
+    for (const r of cfg.serviceRoots) for (const k of codeDirsUnder(r.replace(/\/$/, ""))) set.add(`${r.replace(/\/$/, "")}/${k}`);
+  } else if (productTops.length === 1) {
+    const top = productTops[0];
+    const kids = codeDirsUnder(top);
+    const looksLikeContainer = ["packages", "apps", "services"].includes(top);
+    for (const k of kids) set.add(`${top}/${k}`);
+    // root-level code files of the product package form a "core" service (the top dir itself)
+    if (!looksLikeContainer && codeFiles.some((f) => dirOf(f) === top)) set.add(top);
+  } else {
+    for (const t of productTops) set.add(t);
+  }
+  return { services: [...set].sort() };
+}
+
+export function analyzeRepo(rootInput: string, opts: AnalyzeOptions = {}): Graph {
+  const log = opts.log ?? (() => {});
+  const root = path.resolve(rootInput);
+  const cfg = opts.config ?? loadConfig(root, log);
+  const { files, usedGit } = listFiles(root, cfg.ignore);
+  log(`found ${files.length} files (${usedGit ? "git-aware" : "manual walk"})`);
+
+  const notes: string[] = [];
+  const unparsable: Graph["meta"]["unparsable"] = [];
+  const issues: Issue[] = [];
+  const nodes = new Map<string, GraphNode>();
+  const edges = new Map<string, GraphEdge>();
+
+  // ---- pass 1: read + parse every file -------------------------------------------------
+  const pyRel = files.filter((f) => f.endsWith(".py"));
+  const py = runPyAst(pyRel.map((f) => path.join(root, f)));
+  if (!py.available) notes.push(`python3 helper unavailable (${py.reason}); .py files analyzed with regex fallback (approximate)`);
+
+  interface Parsed { rel: string; lang: string | null; archive: boolean; bytes: number; loc?: number; sloc?: number;
+    quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>; markers: { line: number; text: string }[]; }
+  const parsed: Parsed[] = [];
+  for (const rel of files) {
+    const abs = path.join(root, rel);
+    let bytes = 0;
+    try { bytes = fs.statSync(abs).size; } catch { continue; }
+    const lang = langOf(rel);
+    const p: Parsed = { rel, lang, archive: !lang, bytes, quality: "none", markers: [] };
+    if (lang && bytes > cfg.maxFileBytes) {
+      p.archive = true; p.lang = null; unparsable.push({ path: rel, reason: `skipped: ${bytes} bytes exceeds maxFileBytes` });
+    } else if (lang === "python" && py.available) {
+      const f = py.files.get(abs);
+      if (f) {
+        p.py = f; p.loc = f.loc; p.sloc = f.sloc; p.markers = f.markers; p.quality = "exact";
+        if (f.error) { p.quality = "none"; unparsable.push({ path: rel, reason: f.error }); }
+      }
+    } else if (lang) {
+      try {
+        const text = fs.readFileSync(abs, "utf8");
+        p.approx = analyzeApprox(text, lang); p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers; p.quality = "approximate";
+      } catch (e) { unparsable.push({ path: rel, reason: `read failed: ${(e as Error).message}` }); }
+    }
+    parsed.push(p);
+  }
+
+  // ---- zones, services -----------------------------------------------------------------
+  const slocByTop = new Map<string, number>();
+  for (const p of parsed) if (!p.archive) slocByTop.set(topOf(p.rel), (slocByTop.get(topOf(p.rel)) ?? 0) + (p.sloc ?? 0));
+  for (const p of parsed) if (!slocByTop.has(topOf(p.rel))) slocByTop.set(topOf(p.rel), 0);
+  const roles = classifyZones(slocByTop, cfg);
+  const codeFiles = parsed.filter((p) => !p.archive).map((p) => p.rel);
+  const { services } = detectServices(codeFiles, roles, cfg);
+  const serviceSet = new Set(services);
+  // non-product zones are one "service" each for the service-level view (not counted toward serviceCount)
+  const zoneServices = [...roles].filter(([, r]) => r !== "product").map(([t]) => t).filter((t) => t !== "(root)");
+  const serviceOf = (rel: string): string | null => {
+    let d = dirOf(rel);
+    while (d !== ".") { if (serviceSet.has(d)) return d; d = dirOf(d); }
+    const t = topOf(rel);
+    return roles.get(t) !== "product" && zoneServices.includes(t) ? t : null;
+  };
+
+  // ---- nodes ---------------------------------------------------------------------------
+  const repoName = path.basename(root);
+  nodes.set(".", { id: ".", kind: "repo", name: repoName, path: ".", parent: null, zone: null, role: null, lang: null, quality: "none", metrics: {} });
+  const ensureDir = (d: string) => {
+    if (nodes.has(d)) return;
+    const parent = dirOf(d);
+    if (parent !== "." ) ensureDir(parent);
+    const top = topOf(d + "/x");
+    nodes.set(d, {
+      id: d, kind: "dir", name: d.split("/").pop()!, path: d, parent, zone: top, role: roles.get(top) ?? "aux",
+      lang: null, quality: "none", metrics: {}, isService: serviceSet.has(d) || (!d.includes("/") && zoneServices.includes(d)),
+      service: serviceOf(d + "/x"),
+    });
+  };
+
+  for (const p of parsed) {
+    const d = dirOf(p.rel);
+    if (d !== ".") ensureDir(d);
+    const top = topOf(p.rel);
+    const m: Metrics = { bytes: p.bytes, files: 1 };
+    if (!p.archive && p.loc !== undefined) { m.loc = p.loc; m.sloc = p.sloc; m.markers = p.markers.length; }
+    nodes.set(p.rel, {
+      id: p.rel, kind: "file", name: p.rel.split("/").pop()!, path: p.rel, parent: d, zone: top, role: roles.get(top) ?? "aux",
+      lang: p.lang, archive: p.archive || undefined, service: serviceOf(p.rel), quality: p.quality, metrics: m,
+    });
+    // markers -> issues
+    p.markers.forEach((mk, i) => issues.push({ id: `todo:${p.rel}:${mk.line}:${i}`, nodeId: p.rel, line: mk.line, severity: 1, source: "todo", message: mk.text }));
+    if (p.py) {
+      if (p.py.error) {
+        issues.push({ id: `parse:${p.rel}`, nodeId: p.rel, severity: 3, source: "parse-error", message: p.py.error });
+      } else {
+        const seen = new Map<string, number>();
+        let cSum = 0, cMax = 0;
+        for (const f of p.py.functions) {
+          let id = `${p.rel}#${f.qualname}`;
+          const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
+          nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role: roles.get(top) ?? "aux",
+            lang: "python", service: serviceOf(p.rel), quality: "exact", line: f.line, endLine: f.endLine,
+            metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity } });
+          cSum += f.complexity; cMax = Math.max(cMax, f.complexity);
+        }
+        m.functions = p.py.functions.length; m.classes = p.py.classes.length;
+        m.complexity = cMax; m.complexitySum = cSum; m.complexityMean = p.py.functions.length ? +(cSum / p.py.functions.length).toFixed(2) : 0;
+      }
+    } else if (p.approx) {
+      m.complexity = p.approx.complexity; m.functions = 0;
+    }
+    if (p.quality === "none" && p.lang && !p.py?.error && !unparsable.find((u) => u.path === p.rel)) unparsable.push({ path: p.rel, reason: "not analyzed" });
+  }
+
+  // ---- edges: Python imports -----------------------------------------------------------
+  const idx = new PyModuleIndex(pyRel);
+  const addEdge = (from: string, to: string, kind: GraphEdge["kind"], line: number, text: string) => {
+    const key = `${from}\0${to}\0${kind}`;
+    let e = edges.get(key);
+    if (!e) { e = { from, to, kind, weight: 0, confidence: "detected", evidence: [] }; edges.set(key, e); }
+    e.weight++;
+    if (e.evidence.length < 10) e.evidence.push({ file: from, line, text });
+  };
+  const ensureExternal = (name: string, cat: "stdlib" | "thirdparty") => {
+    const id = `ext:${cat}:${name}`;
+    if (!nodes.has(id)) nodes.set(id, { id, kind: "external", name, path: id, parent: null, zone: null, role: null, lang: null, quality: "exact", extCategory: cat, metrics: {} });
+    return id;
+  };
+  for (const p of parsed) {
+    if (!p.py || p.py.error) continue;
+    for (const imp of p.py.imports) {
+      const r = resolvePyImport(p.rel, imp, idx);
+      const text = (imp.level ? ".".repeat(imp.level) : "") + imp.module + (imp.names.length ? ` (${imp.names.slice(0, 4).join(", ")})` : "");
+      for (const t of r.internal) addEdge(p.rel, t, "import", imp.line, text);
+      if (r.external) {
+        const std = py.stdlib.has(r.external);
+        addEdge(p.rel, ensureExternal(r.external, std ? "stdlib" : "thirdparty"), "external", imp.line, text);
+      } else if (r.brokenInternal || r.unresolvedRelative) {
+        issues.push({ id: `broken-import:${p.rel}:${imp.line}`, nodeId: p.rel, line: imp.line, severity: 3, source: "broken-import",
+          message: `import "${text}" does not resolve to any file in the repo` });
+      }
+      if (r.unresolvedRelative) {
+        notes.push(`unresolved relative import in ${p.rel}:${imp.line}`);
+      }
+    }
+  }
+  for (const p of parsed) {
+    if (!p.approx) continue;
+    for (const imp of p.approx.imports) {
+      if (imp.module.startsWith(".")) {
+        const target = path.posix.normalize(path.posix.join(dirOf(p.rel), imp.module));
+        const hit = [target, ...["ts", "tsx", "js", "jsx", "mjs"].map((e) => `${target}.${e}`), ...["ts", "js"].map((e) => `${target}/index.${e}`)].find((c) => nodes.get(c)?.kind === "file");
+        if (hit) { addEdge(p.rel, hit, "import", imp.line, imp.module); continue; }
+      }
+      const pkg = imp.module.startsWith("@") ? imp.module.split("/").slice(0, 2).join("/") : imp.module.split("/")[0];
+      if (!imp.module.startsWith(".")) addEdge(p.rel, ensureExternal(pkg, "thirdparty"), "external", imp.line, imp.module);
+    }
+  }
+
+  // ---- fan-in / fan-out ----------------------------------------------------------------
+  const fanIn = new Map<string, Set<string>>(), fanOut = new Map<string, Set<string>>(), ext = new Map<string, Set<string>>();
+  for (const e of edges.values()) {
+    if (e.kind === "import") {
+      (fanOut.get(e.from) ?? fanOut.set(e.from, new Set()).get(e.from)!).add(e.to);
+      (fanIn.get(e.to) ?? fanIn.set(e.to, new Set()).get(e.to)!).add(e.from);
+    } else if (e.kind === "external") (ext.get(e.from) ?? ext.set(e.from, new Set()).get(e.from)!).add(e.to);
+  }
+  for (const n of nodes.values()) if (n.kind === "file" && !n.archive) {
+    n.metrics.fanIn = fanIn.get(n.id)?.size ?? 0; n.metrics.fanOut = fanOut.get(n.id)?.size ?? 0; n.metrics.extFanOut = ext.get(n.id)?.size ?? 0;
+  }
+
+  // ---- rollups: dirs and repo ----------------------------------------------------------
+  const rollup = (n: GraphNode, f: GraphNode) => {
+    const a = n.metrics, b = f.metrics;
+    a.files = (a.files ?? 0) + 1;
+    a.bytes = (a.bytes ?? 0) + (b.bytes ?? 0);
+    if (f.archive) { a.archiveFiles = ((a.archiveFiles as number) ?? 0) + 1; return; }
+    a.codeFiles = ((a.codeFiles as number) ?? 0) + 1;
+    a.loc = (a.loc ?? 0) + (b.loc ?? 0); a.sloc = (a.sloc ?? 0) + (b.sloc ?? 0);
+    a.functions = (a.functions ?? 0) + (b.functions ?? 0); a.markers = (a.markers ?? 0) + (b.markers ?? 0);
+    a.complexity = Math.max(a.complexity ?? 0, b.complexity ?? 0);
+  };
+  for (const n of nodes.values()) if (n.kind === "dir" || n.kind === "repo") n.metrics = {};
+  for (const f of nodes.values()) {
+    if (f.kind !== "file") continue;
+    let d: string | null = f.parent;
+    while (d) { rollup(nodes.get(d)!, f); d = nodes.get(d)!.parent; }
+    rollup(nodes.get(".")!, f);
+  }
+
+  // ---- meta ----------------------------------------------------------------------------
+  const languages: Record<string, number> = {};
+  for (const n of nodes.values()) if (n.kind === "file" && n.lang && !n.archive) languages[n.lang] = (languages[n.lang] ?? 0) + (n.metrics.sloc ?? 0);
+  const zones = [...roles].map(([id, role]) => {
+    const inZone = [...nodes.values()].filter((n) => n.kind === "file" && n.zone === id && !n.archive);
+    return { id, role, sloc: inZone.reduce((s, n) => s + (n.metrics.sloc ?? 0), 0), files: inZone.length };
+  }).sort((a, b) => a.id.localeCompare(b.id));
+
+  const productServices = services.filter((s) => roles.get(topOf(s + "/x")) === "product");
+  const defaultView: "file" | "service" = productServices.length < cfg.minServicesForServiceView ? "file" : "service";
+  if (defaultView === "file") notes.push(`${productServices.length} services detected (< ${cfg.minServicesForServiceView}); defaulting to file-level city`);
+
+  const sortedNodes = [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id));
+  const sortedEdges = [...edges.values()].sort((a, b) => (a.from + a.to + a.kind).localeCompare(b.from + b.to + b.kind));
+  return {
+    schemaVersion: 1,
+    meta: {
+      repo: repoName, root, commit: git(root, ["rev-parse", "HEAD"]), generatedAt: new Date().toISOString(),
+      analyzerVersion: ANALYZER_VERSION, configHash: configHash(cfg), defaultView,
+      serviceCount: productServices.length, services: productServices, zones, languages, unparsable,
+      toolReports: { pytest: "none", coverage: "none" }, notes: [...new Set(notes)].slice(0, 50),
+    },
+    nodes: sortedNodes, edges: sortedEdges, issues: issues.sort((a, b) => a.id.localeCompare(b.id)),
+  };
+}

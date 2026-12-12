@@ -1,0 +1,114 @@
+/**
+ * Graph schema (schemaVersion 1). Documented in docs/SCHEMA.md.
+ * The analyzer produces a `Graph`; server and renderer only consume it.
+ */
+
+export type NodeKind = "repo" | "dir" | "file" | "function" | "external";
+export type ZoneRole = "product" | "tests" | "aux";
+export type Quality = "exact" | "approximate" | "none";
+
+export interface Metrics {
+  loc?: number; // physical lines
+  sloc?: number; // non-blank, non-comment lines
+  bytes?: number;
+  files?: number; // rollup (dirs) or 1
+  functions?: number;
+  classes?: number;
+  complexity?: number; // file: max function complexity; function: its own; dir: max below
+  complexityMean?: number;
+  complexitySum?: number;
+  markers?: number; // TODO/FIXME/HACK/XXX
+  fanIn?: number; // distinct internal files importing this file
+  fanOut?: number; // distinct internal files this file imports
+  extFanOut?: number; // distinct external packages imported
+  // filled by git.ts (M4)
+  churn30d?: number;
+  churnTotal?: number;
+  authors?: number;
+  lastCommit?: string;
+  // filled by risk.ts (M4)
+  [k: string]: number | string | undefined;
+}
+
+export interface Issue {
+  id: string;
+  nodeId: string;
+  line?: number;
+  severity: 1 | 2 | 3 | 4 | 5;
+  source: "todo" | "linter" | "typecheck" | "test" | "complexity" | "parse-error" | "broken-import";
+  message: string;
+}
+
+export interface RiskFactor {
+  name: string;
+  raw: number | string | null;
+  normalized: number; // 0..1
+  weight: number;
+  contribution: number; // points of the 0..100 score
+}
+
+export interface Risk {
+  score: number;
+  level: "healthy" | "watch" | "high" | "critical";
+  factors: RiskFactor[];
+  droppedFactors: string[]; // factors with no data
+}
+
+export interface GraphNode {
+  id: string; // stable, path-based
+  kind: NodeKind;
+  name: string;
+  path: string;
+  parent: string | null;
+  zone: string | null; // top-level zone id (null for repo)
+  role: ZoneRole | null;
+  lang: string | null;
+  archive?: boolean; // non-code file: shown as flat lot
+  service?: string | null; // owning service id (a dir node id) for file/dir nodes
+  isService?: boolean;
+  quality: Quality; // how the metrics were obtained
+  line?: number; // functions
+  endLine?: number;
+  extCategory?: "stdlib" | "thirdparty" | "system";
+  metrics: Metrics;
+  risk?: Risk;
+  issues?: string[]; // issue ids
+}
+
+export interface Evidence {
+  file: string;
+  line: number;
+  text?: string;
+}
+
+export interface GraphEdge {
+  from: string;
+  to: string;
+  kind: "import" | "http" | "grpc" | "queue" | "config" | "external" | "process";
+  weight: number;
+  confidence: "detected" | "inferred";
+  evidence: Evidence[];
+}
+
+export interface Graph {
+  schemaVersion: 1;
+  meta: {
+    repo: string;
+    root: string;
+    commit: string | null;
+    generatedAt: string;
+    analyzerVersion: string;
+    configHash: string;
+    defaultView: "file" | "service";
+    serviceCount: number;
+    services: string[];
+    zones: { id: string; role: ZoneRole; sloc: number; files: number }[];
+    languages: Record<string, number>; // sloc per language
+    unparsable: { path: string; reason: string }[];
+    toolReports: Record<string, "used" | "none">;
+    notes: string[];
+  };
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  issues: Issue[];
+}
