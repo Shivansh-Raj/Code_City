@@ -12,6 +12,7 @@ import { redact, scanSecrets, SECRET_SCAN_FILE, type SecretHit } from "./secrets
 import { findCycles, findDuplicates, windowHashes, type QualityReport } from "./structure.js";
 import { analyzePeople } from "./people.js";
 import { scanInfra } from "./infra.js";
+import { scanEnv } from "./env.js";
 import { scanApi, type Endpoint } from "./api.js";
 import { analyzeTree, treeSitterReady } from "./treesitter.js";
 import { buildImportCtx, resolveImport } from "./imports.js";
@@ -419,6 +420,7 @@ export class RepoAnalyzer {
     const firstParty = new Set<string>();
     for (const f of codeFiles) for (const seg of f.replace(/\.py$/, "").split("/")) firstParty.add(seg);
     graph.meta.quality = qualityReport;
+    graph.meta.env = scanEnv(root, parsed.map((p) => p.rel));
     graph.meta.infra = scanInfra(root, parsed.map((p) => p.rel)).slice(0, 2000);
     graph.meta.deps = analyzeDeps(root, parsed.map((p) => p.rel), uses, zoneOf, firstParty);
   }

@@ -119,6 +119,7 @@ export interface Graph {
     api?: import("./analyzer/api.js").Endpoint[]; // API surface (inbound routes/jobs/CLI, outbound calls) with file:line evidence
     people?: import("./analyzer/people.js").PeopleReport; // authors, key-person files, hotspots
     quality?: import("./analyzer/structure.js").QualityReport; // import cycles, unreferenced files, hubs, duplicated blocks
+    env?: import("./analyzer/env.js").EnvVar[]; // environment variables read/declared (names + file:line only)
     infra?: import("./analyzer/infra.js").InfraItem[]; // Dockerfiles, compose services, CI jobs, k8s kinds, make targets, terraform resources
     deps?: import("./analyzer/deps.js").DepsReport; // declared dependencies (manifests/locks) cross-checked against imports
     notes: string[];

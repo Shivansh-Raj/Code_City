@@ -132,6 +132,21 @@ export function initInfra(ctx: UiCtx) {
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }
 
+/** Environment panel: variables read by code vs declared in .env.example / compose / Dockerfile. Names only, never values. */
+export function initEnv(ctx: UiCtx) {
+  const host = document.getElementById("env"); if (!host) return;
+  const vars = ctx.graph.meta.env ?? [];
+  const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  if (!vars.length) { host.innerHTML = ""; return; }
+  const undeclared = vars.filter((v) => v.status === "read-not-declared"), unused = vars.filter((v) => v.status === "declared-not-read");
+  const row = (v: (typeof vars)[number]) => { const loc = (v.reads[0] ?? v.declared[0])!; return `<div class="row" data-go="${esc(loc.file)}"><span>${esc(v.name)}</span><i class="k">${esc(loc.file.split("/").pop()!)}:${loc.line}${v.reads.length > 1 ? ` · ${v.reads.length} reads` : ""}</i></div>`; };
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Environment (${vars.length})</summary>
+    <h3>Read but not declared (${undeclared.length})</h3>${undeclared.slice(0, 25).map(row).join("") || '<div class="k">none</div>'}
+    <h3>Declared, no read seen (${unused.length})</h3>${unused.slice(0, 25).map(row).join("") || '<div class="k">none</div>'}
+    <div class="k">${vars.length - undeclared.length - unused.length} variables are both read and declared. Static patterns only; values are never read.</div></details>`;
+  host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
+}
+
 /** API surface panel: routes the repo exposes, CLI commands, scheduled jobs and outbound hosts, each with file:line. */
 export function initApi(ctx: UiCtx) {
   const host = document.getElementById("api"); if (!host) return;
@@ -193,6 +208,7 @@ export function initSearch(ctx: UiCtx) {
     items.push({ id: e.file, label, sub: `${e.dir === "in" ? (e.kind === "cli" ? "cli command" : "route") : "calls out"} · ${e.file.split("/").pop()}:${e.line}`, key: label.toLowerCase() });
   }
   for (const d of m.deps?.declared ?? []) if (d.direct) items.push({ id: has(`ext:thirdparty:${d.name}`) ? `ext:thirdparty:${d.name}` : d.usedBy[0] ?? d.manifest, label: d.name, sub: `dependency${d.version ? " " + d.version : ""} · ${d.usage === "not-seen" ? "no import seen" : d.scope}`, key: d.name.toLowerCase() });
+  for (const v of m.env ?? []) { const loc = (v.reads[0] ?? v.declared[0])!; items.push({ id: loc.file, label: v.name, sub: `env · ${loc.file.split("/").pop()}:${loc.line}`, key: v.name.toLowerCase() }); }
   for (const i of m.infra ?? []) items.push({ id: i.file, label: i.name, sub: `${i.kind} · ${i.file.split("/").pop()}:${i.line}`, key: i.name.toLowerCase() });
   const input = $<HTMLInputElement>("search"), box = $("results");
   let cur: Item[] = [];

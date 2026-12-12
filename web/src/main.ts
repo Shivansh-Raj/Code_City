@@ -9,7 +9,7 @@ import { makeBuildingMaterial, windowGrid } from "./buildingMaterial";
 import { makeComposer, makeMotes, makeSky } from "./effects";
 import { buildConnections } from "./roads";
 import { makeBeacons, makeDamage, type Beacon, type Emitter } from "./damage";
-import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, initSecrets, initInfra, initQuality, initPeople, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
+import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, initSecrets, initInfra, initEnv, initQuality, initPeople, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
 
 const OWNER_COLORS = ["#38bdf8", "#34d399", "#c084fc", "#f472b6", "#818cf8", "#2dd4bf", "#a3e635", "#22d3ee"]; // no amber/red: reserved for risk
 const LANG_COLORS: Record<string, string> = { python: "#60a5fa", sql: "#c084fc", shell: "#34d399", swift: "#f472b6", typescript: "#22d3ee", javascript: "#a3e635" };
@@ -435,8 +435,8 @@ function buildCity(graph: Graph, layout: Layout) {
   $("hud").appendChild($("filters"));
   const tabs = document.createElement("div"); tabs.id = "tabs"; $("hud").appendChild(tabs);
   const panes = document.createElement("div"); panes.id = "panes"; $("hud").appendChild(panes);
-  for (const id of ["people", "quality", "api", "deps", "infra", "secrets"]) { const dp = document.createElement("div"); dp.id = id; dp.className = "pane"; panes.appendChild(dp); }
-  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx); initPeople(ctx);
+  for (const id of ["people", "quality", "api", "deps", "infra", "env", "secrets"]) { const dp = document.createElement("div"); dp.id = id; dp.className = "pane"; panes.appendChild(dp); }
+  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initEnv(ctx); initQuality(ctx); initPeople(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
 
@@ -494,7 +494,7 @@ function buildCity(graph: Graph, layout: Layout) {
       ["people", "People", mt.people?.keyPerson.length ?? 0, false], ["quality", "Structure", (mt.quality?.cycles.length ?? 0) + (mt.quality?.dups.length ?? 0), false],
       ["api", "API", (mt.api ?? []).filter((e) => e.dir === "in" && (e.kind === "http" || e.kind === "ws")).length, false],
       ["deps", "Deps", (mt.deps?.undeclared.length ?? 0) + (mt.deps?.declared.filter((d) => d.direct && d.usage === "not-seen" && d.scope !== "dev").length ?? 0), false],
-      ["infra", "Infra", mt.infra?.length ?? 0, false], ["secrets", "Secrets", graph.issues.filter((i) => i.source === "secret").length, true],
+      ["infra", "Infra", mt.infra?.length ?? 0, false], ["env", "Env", mt.env?.length ?? 0, false], ["secrets", "Secrets", graph.issues.filter((i) => i.source === "secret").length, true],
     ];
     const present = defs.filter(([id]) => $(id).innerHTML.trim() !== "");
     if (!present.some(([id]) => id === activeTab)) activeTab = "";
@@ -534,7 +534,7 @@ function buildCity(graph: Graph, layout: Layout) {
     if (districtsDirty) rebuildDistricts();
     rebuildConn(); placeBuildings(); rebuildFx();
     // keep the panels consistent with the new data
-    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initQuality(ctx); initPeople(ctx); renderTabs(); rebuildGates();
+    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initEnv(ctx); initQuality(ctx); initPeople(ctx); renderTabs(); rebuildGates();
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
     for (const n of quiet ? [] : u.notes.slice(0, 4)) {

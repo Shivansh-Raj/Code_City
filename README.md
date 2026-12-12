@@ -90,6 +90,9 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 
 Layers → **color-blind-safe risk colors** (yellow / hot pink instead of amber / red; risk is also encoded by lean, beacons and numbers) and **reduced motion** (on by default when the OS asks for it: no sway, drifting particles or animated camera). Preferences, and **★ saved camera views** (per repo), persist in localStorage. Press **?** for shortcuts: `/` search, `R` reset view, `B` save view, `1-9` jump to a saved view, `H` heat-map, `D` damage, `G` gates, `C` cycle color mode, `T` time travel, `M` reduced motion.
 
+## Environment variables
+The Env tab lists variables read by code (`os.environ`, `process.env`, `os.Getenv`, `env::var`, `System.getenv`, ...) against those declared in `.env.example`, compose `environment:` and Dockerfile `ENV`/`ARG`. Names and file:line only; values are never read into the graph. Static patterns, so dynamically built names are missed.
+
 ## Languages
 Python uses the stdlib `ast` (exact). JS/TS/TSX, Go, Java, Rust, C/C++, C#, Ruby, PHP and shell use tree-sitter WASM grammars (exact complexity, functions, classes, imports; marked approximate if the file has syntax errors). Imports resolve to internal files (Go modules, Java packages, Rust `crate::`, C includes, ESM `./x.js`->`x.ts`) or to external packages. Other languages fall back to a line-based approximation.
 

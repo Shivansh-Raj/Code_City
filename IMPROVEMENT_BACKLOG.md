@@ -19,3 +19,4 @@
 - [x] Cycle 11: tree-sitter grammars (JS/TS/Go/Java/Rust/C/C++/C#/Ruby/PHP/shell)
 - [ ] SQL parsing for tables/migrations (data flow)
 - [ ] Env var / config-key inventory
+- [x] Env var / config-key inventory (cycle 12)
