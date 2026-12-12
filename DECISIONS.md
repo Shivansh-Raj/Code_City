@@ -1,3 +1,5 @@
 # DECISIONS
 - Live-change screenshots run against a throwaway COPY of recall-agent in the scratchpad (target/ is read-only input).
 - M7 visual review: live screenshots (screenshots/m7live-*) show the new file rising with a cyan pulse and real knock-on effects of deleting pra/errors.py (broken-import damage + risk shifts in audit probes). Critique: toast stack of 6 covered the scene -> capped at 4 + "N more". Deleted-file crumble is too brief to catch with screenshots (slot is gone within ~1s); accepted.
+- M8: perf is dominated by the Python AST walk -> multiprocessing pool inside py/pyast.py (parse-only, still `-I`, scrubbed env) instead of Node worker_threads (a worker would just spawn the same Python). Alternatives: tree-sitter (later, for other languages), caching on disk (not needed: refresh is 0.12 s).
+- M8: FPS measured on real GPU via ANGLE/Metal headless (`GPU=1 node scripts/perf.mjs`). SwiftShader numbers are not representative. Rendering is already a single InstancedMesh per kind with shader-side windows, so no extra LOD meshes; labels fade by distance. Per-frame live animation throttled above 2000 buildings.

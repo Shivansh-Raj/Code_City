@@ -5,7 +5,7 @@ Read this first after any context loss.
 M1–M7 (analyzer, layout, risk, renderer, interaction, live updates). See CODE_CITY_PLAN.md progress log.
 
 ## In progress
-Part 1 step 0: live-change screenshots (M7 close-out).
+M8 done (see PERF_LOG.md). Now: Part 1 step 2 (CLI).
 
 ## Next
 1. M8 perf (synthetic 5k files) -> PERF_LOG.md

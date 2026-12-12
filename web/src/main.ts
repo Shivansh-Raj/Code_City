@@ -179,6 +179,7 @@ function buildCity(graph: Graph, layout: Layout) {
   placeBuildings();
 
   /** Per-frame animation: buildings rise to their height, crumble when deleted, shift risk glow, flash on change. */
+  let animTick = 0;
   const stepAnim = (dt: number) => {
     let animating = false;
     for (const s of slots) {
@@ -193,7 +194,8 @@ function buildCity(graph: Graph, layout: Layout) {
       if (Math.abs(s.tgtRisk - s.risk) > 0.002) { s.risk += (s.tgtRisk - s.risk) * Math.min(1, dt * 2.5); animating = true; }
       if (Math.abs(s.flash) > 0.02) { s.flash *= Math.exp(-dt * 1.3); animating = true; } else s.flash = 0;
     }
-    if (animating) placeBuildings(false);
+    // big cities: rewriting every instance + outline is O(N); animate at half rate above 2000 buildings
+    if (animating && (slots.length < 2000 || (animTick++ & 1) === 0)) placeBuildings(false);
   };
 
   // ---- damage + beacons + ambience ------------------------------------------------------------

@@ -8,6 +8,7 @@ Per file: loc, sloc, imports, functions (with McCabe complexity), classes,
 marker counts (TODO/FIXME/HACK/XXX) and an `error` string if parsing failed.
 """
 import ast
+import os
 import json
 import re
 import sys
@@ -98,4 +99,11 @@ def analyze(path):
 if __name__ == "__main__":
     paths = json.load(sys.stdin)
     stdlib = sorted(getattr(sys, "stdlib_module_names", []))
-    json.dump({"stdlib": stdlib, "files": [analyze(p) for p in paths]}, sys.stdout)
+    if len(paths) > 150:
+        # parse-only workers (ast.parse never executes the analyzed code); big repos are CPU bound
+        import multiprocessing as mp
+        with mp.Pool(min(8, os.cpu_count() or 1)) as pool:
+            files = pool.map(analyze, paths, chunksize=40)
+    else:
+        files = [analyze(p) for p in paths]
+    json.dump({"stdlib": stdlib, "files": files}, sys.stdout)

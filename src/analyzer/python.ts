@@ -25,7 +25,7 @@ export interface PyResult {
 /** Run the stdlib-ast helper in batches. Never throws: on failure returns available=false so callers can fall back. */
 export function runPyAst(absPaths: string[], timeoutMs = 120_000, python = "python3"): PyResult {
   const res: PyResult = { stdlib: new Set(), files: new Map(), available: true };
-  const BATCH = 400;
+  const BATCH = 4000;
   for (let i = 0; i < absPaths.length; i += BATCH) {
     const batch = absPaths.slice(i, i + BATCH);
     const r = spawnSync(python, ["-I", PYAST], {
