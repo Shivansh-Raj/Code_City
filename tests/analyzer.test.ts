@@ -75,7 +75,7 @@ describe("analyzer", () => {
   });
 
   it("rolls up metrics to directories", () => {
-    expect(node("app").metrics.codeFiles).toBe(6);
+    expect(node("app").metrics.codeFiles).toBe(7);
     expect(node(".").metrics.files).toBeGreaterThan(8);
   });
 
