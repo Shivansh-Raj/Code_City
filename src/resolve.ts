@@ -40,3 +40,12 @@ function defaultClone(url: string, dest: string) {
   execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "clone", "--no-tags", "--template=", url, dest], { stdio: "inherit" });
   execFileSync("chmod", ["-R", "a-w", dest]);
 }
+
+/** True when resolving `input` would clone from GitHub (not a local path/name, and no clone exists yet). Never clones. */
+export function wouldClone(input: string, opts: { cwd?: string; cloneDir: string }): { url: string } | null {
+  const cwd = opts.cwd ?? process.cwd();
+  if (isDir(path.resolve(cwd, input)) || !/[\\/:]/.test(input)) return null;
+  const m = GH.exec(input);
+  if (!m || isDir(path.join(opts.cloneDir, m[2]))) return null;
+  return { url: `https://github.com/${m[1]}/${m[2]}.git` };
+}

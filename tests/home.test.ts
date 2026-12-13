@@ -37,6 +37,8 @@ describe("home page", () => {
     expect((await post(repo, { origin: "http://evil.example" })).status).toBe(403);
     const hostStatus = await new Promise<number>((res) => http.get({ host: "127.0.0.1", port: 4241, path: "/api/cities", headers: { host: "evil.example" } }, (r) => { r.resume(); res(r.statusCode ?? 0); }));
     expect(hostStatus).toBe(403);
+    expect((await (await post("someone/never-cloned-repo-xyz")).json()).needsClone).toContain("github.com/someone/never-cloned-repo-xyz");
+    expect(fs.existsSync(path.join(process.cwd(), "target", "never-cloned-repo-xyz"))).toBe(false);
     const { id } = await (await post(repo)).json();
     let j: { state: string; url?: string; msg: string } = { state: "starting", msg: "" };
     for (let i = 0; i < 120 && j.state === "starting"; i++) { await new Promise((r) => setTimeout(r, 500)); j = await (await fetch(base + "/api/job/" + id)).json(); }

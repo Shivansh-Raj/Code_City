@@ -4,6 +4,7 @@ import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
 import Fastify from "fastify";
+import { wouldClone } from "./resolve.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.resolve(HERE, "..");
@@ -60,9 +61,13 @@ export async function startHome(port = 4173, opts: { cacheDir?: string; childPor
     return { cities: saved, running: [...jobs.values()].filter((j) => j.state === "ready").map((j) => ({ input: j.input, url: j.url })) };
   });
   app.post("/api/open", async (req, r) => {
-    const input = String((req.body as { input?: unknown } | null)?.input ?? "").trim();
+    const body = (req.body ?? {}) as { input?: unknown; confirmClone?: unknown };
+    const input = String(body.input ?? "").trim();
     if (!input || input.length > 500 || input.startsWith("-") || /[\0\r\n]/.test(input)) return r.code(400).send({ error: "enter a folder path, a folder name, owner/name or a GitHub URL" });
     for (const j of jobs.values()) if (j.input === input && j.state !== "error") return { id: j.id };
+    // cloning uses the network and writes into target/: never without an explicit confirmation from the page
+    const cl = wouldClone(input, { cloneDir: path.join(PROJECT, "target"), cwd: PROJECT });
+    if (cl && body.confirmClone !== true) return { needsClone: cl.url };
     const p = await freePort((opts.childPortBase ?? 4400) + jobs.size);
     const id = String(++seq);
     const job: Job = { id, input, state: "starting", msg: "analyzing…", log: [], port: p };
@@ -131,13 +136,18 @@ const $=(i)=>document.getElementById(i);
 const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const post=(u,b)=>fetch(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then((r)=>r.json());
 function status(t,err){const s=$("status");s.textContent=t;s.className=err?"err":"";}
-async function open(input){
+function ask(url,input){
+  const s=$("status");s.className="";s.innerHTML="This will <b>clone</b> "+esc(url)+" from GitHub into <code>target/</code> (network use, then read-only). <button id=\"yes\">Clone and build</button> <button id=\"no\">Cancel</button>";
+  $("yes").onclick=()=>open(input,true);$("no").onclick=()=>{status("cancelled: nothing was cloned");$("go").disabled=false;};
+}
+async function open(input,ok){
   $("go").disabled=true;status("starting…");
-  const r=await post("/api/open",{input});
+  const r=await post("/api/open",{input,confirmClone:ok===true});
   if(r.error){status(r.error,true);$("go").disabled=false;return;}
+  if(r.needsClone){ask(r.needsClone,input);return;}
   for(;;){
     const j=await fetch("/api/job/"+r.id).then((x)=>x.json());
-    if(j.state==="ready"){status("opening "+j.url);location.href=j.url;return;}
+    if(j.state==="ready"){$("status").innerHTML='City ready: <a href="'+esc(j.url)+'" style="color:#67e8f9">open '+esc(j.url)+'</a>';$("go").disabled=false;location.href=j.url;return;}
     if(j.state==="error"){status(j.msg||"failed",true);$("go").disabled=false;return;}
     status(j.msg||"analyzing…");await new Promise((z)=>setTimeout(z,700));
   }
