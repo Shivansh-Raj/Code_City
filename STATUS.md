@@ -24,3 +24,5 @@ Part 1 complete (M7 close-out, M8, CLI, README+demo, final visual review). Part 
 Cycle 11 (tree-sitter multi-language) DONE. Cycle 12 = SQL/data-flow (tables, migrations) + env var inventory.
 
 Cycle 12 (env inventory) DONE. Cycle 13 = SQL tables/migrations (data flow).
+
+Cycle 14 (dead function names + very-large-file labels) DONE. Cycle 15 = cycle edges on roads + dependency bridges by declared status.

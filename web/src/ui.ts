@@ -114,6 +114,8 @@ export function initQuality(ctx: UiCtx) {
     <h3>Import cycles (${q.cycles.length})</h3>${q.cycles.slice(0, 8).map((c) => row(c.slice(0, 3).map(short).join(" ⇄ ") + (c.length > 3 ? " …" : ""), `${c.length} files`, c[0])).join("") || '<div class="k">none</div>'}
     <h3>Duplicated blocks (${q.dups.length})</h3>${q.dups.slice(0, 8).map((d) => row(`${short(d.a)}:${d.aLine} ≈ ${short(d.b)}:${d.bLine}`, `${d.lines} lines`, d.a)).join("") || '<div class="k">none</div>'}
     <h3>Hubs (fan-in / fan-out)</h3>${q.hubs.slice(0, 6).map((h) => row(short(h.id), `${h.fanIn} in · ${h.fanOut} out`, h.id)).join("") || '<div class="k">none</div>'}
+    ${q.gods?.length ? `<h3>Very large files (${q.gods.length})</h3>${q.gods.slice(0, 6).map((g) => row(short(g.id), g.reasons.join(", "), g.id)).join("")}` : ""}
+    ${q.dead?.length ? `<h3>Names never referenced (${q.dead.length})</h3>${q.dead.slice(0, 8).map((d) => row(d.name, `${short(d.file)}:${d.line}`, d.file)).join("")}<div class="k">inferred: name appears once in the repo; dynamic calls, decorators and public APIs are not seen</div>` : ""}
     <h3>No static importer (${q.orphans.length})</h3><div class="k">${q.orphans.slice(0, 10).map((o) => `<a href="#" data-go="${esc(o)}">${esc(short(o))}</a>`).join(" · ")}</div>
     ${q.notes.map((n) => `<div class="k">${esc(n)}</div>`).join("")}</details>`;
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = (ev) => { ev.preventDefault(); ctx.go(e.dataset.go!); }));
@@ -154,10 +156,10 @@ export function initData(ctx: UiCtx) {
   const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
   if (!d) { host.innerHTML = ""; return; }
   const row = (t: (typeof d.tables)[number]) => { const loc = (t.defined[0] ?? t.refs[0])!; const w = t.refs.filter((r) => r.op === "write").length; return `<div class="row" data-go="${esc(loc.file)}"><span>${esc(t.name)}</span><i class="k">${t.defined.length ? "def " : ""}${t.refs.length - w}r/${w}w · ${esc(loc.file.split("/").pop()!)}:${loc.line}</i></div>`; };
-  const group = (title: string, st: string) => { const l = d.tables.filter((t) => t.status === st); return `<h3>${title} (${l.length})</h3>${l.slice(0, 20).map(row).join("") || '<div class="k">none</div>'}`; };
+  const group = (title: string, st: string) => { const l = d.tables.filter((t) => t.status === st); return `<h3>${title} (${l.length})</h3>${l.slice(0, 8).map(row).join("") || '<div class="k">none</div>'}`; };
   host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Data (${d.tables.length} tables, ${d.migrations.length} migrations)</summary>
     ${group("Defined and used", "defined+used")}${group("Defined, no reference seen", "defined-only")}${group("Referenced, no definition seen", "used-only")}
-    <h3>Migrations (${d.migrations.length})</h3>${d.migrations.slice(0, 15).map((m) => `<div class="row" data-go="${esc(m.file)}"><span>${esc(m.file.split("/").pop()!)}</span><i class="k">${esc(m.file.split("/").slice(0, -1).join("/").slice(-30))}</i></div>`).join("") || '<div class="k">none</div>'}
+    <h3>Migrations (${d.migrations.length})</h3>${d.migrations.slice(0, 6).map((m) => `<div class="row" data-go="${esc(m.file)}"><span>${esc(m.file.split("/").pop()!)}</span><i class="k">${esc(m.file.split("/").slice(0, -1).join("/").slice(-30))}</i></div>`).join("") || '<div class="k">none</div>'}
     <div class="k">Inferred from SQL text patterns (DDL, __tablename__, SELECT/INSERT/UPDATE/DELETE strings). ORMs and dynamic SQL are missed.</div></details>`;
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }

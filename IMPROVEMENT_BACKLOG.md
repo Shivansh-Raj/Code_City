@@ -20,3 +20,4 @@
 - [ ] SQL parsing for tables/migrations (data flow)
 - [ ] Env var / config-key inventory
 - [x] Env var / config-key inventory (cycle 12)
+- [x] function-level dead names + god-file label (cycle 14)

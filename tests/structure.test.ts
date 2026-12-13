@@ -37,3 +37,16 @@ describe("structural quality", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("dead functions and god files", () => {
+  it("flags function names never referenced elsewhere, not used ones", async () => {
+    const { RepoAnalyzer } = await import("../src/analyzer/analyze.js");
+    const { makeRepo, rm } = await import("./helpers.js");
+    const repo = makeRepo({ "pkg/a.py": "def used_helper():\n    return 1\n\ndef lonely_helper():\n    return 2\n", "pkg/b.py": "from pkg.a import used_helper\nprint(used_helper())\n", "pkg/__init__.py": "" });
+    try {
+      const a = new RepoAnalyzer(repo); a.refresh();
+      const q = a.build().meta.quality!;
+      expect(q.dead!.map((d) => d.name)).toEqual(["lonely_helper"]);
+    } finally { rm(repo); }
+  });
+});

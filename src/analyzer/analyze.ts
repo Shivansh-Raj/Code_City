@@ -14,6 +14,7 @@ import { analyzePeople } from "./people.js";
 import { scanInfra } from "./infra.js";
 import { scanEnv } from "./env.js";
 import { scanData } from "./sql.js";
+import { countIdents, findDeadFunctions, findGods } from "./dead.js";
 import { scanApi, type Endpoint } from "./api.js";
 import { analyzeTree, treeSitterReady } from "./treesitter.js";
 import { buildImportCtx, resolveImport } from "./imports.js";
@@ -85,7 +86,7 @@ export function detectServices(
 export interface Parsed {
   rel: string; lang: string | null; archive: boolean; bytes: number; mtimeMs: number; loc?: number; sloc?: number;
   quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>; tree?: { functions: { name: string; qualname: string; line: number; endLine: number; complexity: number }[]; classes: number };
-  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; secrets?: SecretHit[]; windows?: { h: number; line: number }[]; unparsable?: string;
+  markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; secrets?: SecretHit[]; windows?: { h: number; line: number }[]; idents?: Record<string, number>; unparsable?: string;
 }
 
 /**
@@ -155,7 +156,7 @@ export class RepoAnalyzer {
         }
         if (!p.archive) { p.runtime = scanRuntime(readText()); p.api = scanApi(readText(), rel, lang); }
         if ((!p.archive || SECRET_SCAN_FILE.test(rel)) && st.size <= 1_000_000) p.secrets = scanSecrets(readText());
-        if (!p.archive && lang && st.size <= 400_000) p.windows = windowHashes(readText());
+        if (!p.archive && lang && st.size <= 400_000) { p.windows = windowHashes(readText()); p.idents = countIdents(readText()); }
       } catch (e) { p.unparsable = `read failed: ${(e as Error).message}`; }
       this.cache.set(rel, p);
     }
@@ -362,7 +363,11 @@ export class RepoAnalyzer {
   const dupLines = new Map<string, number>();
   for (const d of dups) { dupLines.set(d.a, (dupLines.get(d.a) ?? 0) + d.lines); dupLines.set(d.b, (dupLines.get(d.b) ?? 0) + d.lines); }
   for (const [id, n] of dupLines) { const f = nodes.get(id)!; f.metrics.dupLines = Math.min(n, f.metrics.sloc ?? n); }
-  const qualityReport: QualityReport = { cycles, orphans, hubs, dups, notes: ["orphan = no static importer found; entry points, scripts and plugins loaded dynamically also look like this", `duplicates = runs of >= 2 overlapping ${6}-line windows (whitespace-insensitive)`] };
+  const dead = findDeadFunctions([...nodes.values()].filter((n) => n.kind === "function" && n.role === "product"), parsed, apiAll);
+  for (const d of dead) { nodes.get(d.id)!.metrics.dead = 1; const f = nodes.get(d.file)!; f.metrics.deadFns = (f.metrics.deadFns ?? 0) + 1; }
+  const gods = findGods(productFiles);
+  gods.forEach((g) => { nodes.get(g.id)!.metrics.god = 1; });
+  const qualityReport: QualityReport = { cycles, orphans, hubs, dups, dead: dead.slice(0, 300), gods, notes: ["orphan = no static importer found; entry points, scripts and plugins loaded dynamically also look like this", `duplicates = runs of >= 2 overlapping ${6}-line windows (whitespace-insensitive)`] };
 
   // ---- rollups: dirs and repo ----------------------------------------------------------
   const rollup = (n: GraphNode, f: GraphNode) => {

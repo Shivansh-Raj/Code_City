@@ -28,3 +28,6 @@ Time-travel timeline, recall-agent, 24 frames: 26.5 s to build (incremental anal
 
 ## 2026-12-13 cycle 11 (tree-sitter)
 Code City itself (128 files, 66 code): analysis 0.8 s with WASM grammars (exact AST for JS/TS/Go/Java/Rust/C/C++/C#/Ruby/PHP/shell).
+
+## 2026-12-13 cycle 14 (dead names, god files)
+Synthetic 5k files: analysis ~8 s -> 10.9 s (identifier counting per file at parse time, cached by mtime).

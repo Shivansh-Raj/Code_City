@@ -17,6 +17,9 @@ export interface Metrics {
   hotspot?: number; // churn x complexity, normalized 0..1
   cycle?: number; // 1-based id of the import cycle this file belongs to
   orphan?: number; // 1 = no static importer found
+  dead?: number; // function: 1 = name never referenced elsewhere (static, inferred)
+  deadFns?: number; // file: count of such functions
+  god?: number; // 1 = file is very large / does too much
   dupLines?: number; // lines in duplicated blocks
   secrets?: number; // secret-looking lines (values are never stored)
   classes?: number;

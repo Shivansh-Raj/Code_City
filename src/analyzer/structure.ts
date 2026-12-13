@@ -1,6 +1,6 @@
 /** Structural quality: import cycles (Tarjan SCC), unreferenced files, hubs and duplicated blocks. Pure functions over analyzer output. */
 export interface DupPair { a: string; b: string; aLine: number; bLine: number; lines: number }
-export interface QualityReport { cycles: string[][]; orphans: string[]; hubs: { id: string; fanIn: number; fanOut: number }[]; dups: DupPair[]; notes: string[] }
+export interface QualityReport { cycles: string[][]; orphans: string[]; hubs: { id: string; fanIn: number; fanOut: number }[]; dups: DupPair[]; dead?: { id: string; name: string; file: string; line: number }[]; gods?: { id: string; reasons: string[] }[]; notes: string[] }
 
 /** Strongly connected components with more than one node (or a self-import). Iterative Tarjan: safe on deep graphs. */
 export function findCycles(nodes: string[], edges: [string, string][]): string[][] {
