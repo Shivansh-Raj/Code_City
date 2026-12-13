@@ -10,7 +10,8 @@ import { makeComposer, makeMotes, makeSky } from "./effects";
 import { buildConnections } from "./roads";
 import { buildTour } from "../../src/tour";
 import { makeBeacons, makeDamage, type Beacon, type Emitter } from "./damage";
-import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, initSecrets, initInfra, initEnv, initData, initDocs, initQuality, initPeople, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
+import { createTracer } from "./tracer";
+import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, initSecrets, initInfra, initEnv, initData, initDocs, initQuality, initPeople, initTrace, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
 
 const OWNER_COLORS = ["#38bdf8", "#34d399", "#c084fc", "#f472b6", "#818cf8", "#2dd4bf", "#a3e635", "#22d3ee"]; // no amber/red: reserved for risk
 const LANG_COLORS: Record<string, string> = { python: "#60a5fa", sql: "#c084fc", shell: "#34d399", swift: "#f472b6", typescript: "#22d3ee", javascript: "#a3e635" };
@@ -104,6 +105,7 @@ function buildCity(graph: Graph, layout: Layout) {
   // ---- modes / filters -------------------------------------------------------------------
   let heightMode: "sloc" | "complexity" = "sloc";
   let colorMode: ColorMode = "zone";
+  let spotlight: Set<string> | null = null; // request trace: only these ids stay lit
   let filter: Filter = { lang: "", risk: "all", recent: 0, author: "" };
   const refTime = () => graph.meta.git?.refTime ?? 0;
   const maxChurn = () => graph.nodes.reduce((m, n) => Math.max(m, n.metrics.churn30d ?? 0), 1);
@@ -175,7 +177,7 @@ function buildCity(graph: Graph, layout: Layout) {
       const n = s.node, h = Math.max(0.02, s.curH), { x, z, w, d } = s.e.rect;
       m4.compose(new THREE.Vector3(x + w / 2, 0.1, z + d / 2), q, new THREE.Vector3(w, h, d));
       buildings.setMatrixAt(i, m4);
-      const base = colorOf(n), on = passes(n);
+      const base = colorOf(n), on = passes(n) && (!spotlight || spotlight.has(s.id!));
       c.set(base).multiplyScalar((0.62 + Math.min(0.4, h / 60)) * (on ? 1 : 0.14)); buildings.setColorAt(i, c);
       const risk = on ? s.risk : 0, dmg = on && !s.dying ? issueScore.get(s.id) ?? 0 : 0;
       const grid = windowGrid(w, h, d, on ? n.metrics.functions ?? 0 : 0);
@@ -382,8 +384,20 @@ function buildCity(graph: Graph, layout: Layout) {
   const selLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: new THREE.Color("#ffffff").multiplyScalar(2.2) })); selLines.visible = false; scene.add(selLines);
   let selected: string | null = null;
   let tourStop = false;
+  // ---- request trace: spotlight dims everything but the traced files; the tracer draws the pulse and arcs ----------
+  const tracer = createTracer({
+    scene, span, calm: () => prefs.calm,
+    pointOf: (id) => {
+      const sl = slotById.get(id);
+      if (sl && sl.id) { const { x, z, w, d } = sl.e.rect; return new THREE.Vector3(x + w / 2, 0.1 + sl.curH + 0.25, z + d / 2); }
+      const e = layout.world.external[id];
+      return e ? new THREE.Vector3(e.rect.x + e.rect.w / 2, e.h + 0.9, e.rect.z + e.rect.d / 2) : null;
+    },
+    setSpotlight: (ids) => { spotlight = ids; conn.groups.roadsProduct.visible = !ids && layerVis.roads; conn.groups.bridgesPrimary.visible = !ids && layerVis.bridges; placeBuildings(); },
+    follow: (p) => { const d = p.clone().sub(controls.target).multiplyScalar(0.05); controls.target.add(d); camera.position.add(d); },
+  });
   const ctx: UiCtx = {
-    graph, layout, nodeById,
+    graph, layout, nodeById, tracer,
     go: (id) => { const r = resolve(id); if (r) flyTo(new THREE.Vector3(r.x, r.y, r.z), r.dist); ctx.select(id); },
     select: (id) => {
       selected = id; renderDetail(ctx, id);
@@ -431,6 +445,7 @@ function buildCity(graph: Graph, layout: Layout) {
   canvas.addEventListener("pointerup", (e) => { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) ctx.select(pickAt(e)); });
   canvas.addEventListener("dblclick", (e) => { const id = pickAt(e); if (id) ctx.go(id); });
   addEventListener("keydown", (e) => { if (e.key === "Escape") ctx.select(null); });
+  addEventListener("keydown", (e) => { if (e.key === " " && tracer.state.total && !/input|select|textarea|button/i.test((e.target as HTMLElement).tagName)) { e.preventDefault(); tracer.toggle(); } });
 
   // ---- HUD, layers, legend ---------------------------------------------------------------------
   const m = graph.meta;
@@ -484,8 +499,8 @@ function buildCity(graph: Graph, layout: Layout) {
   $("hud").appendChild($("filters"));
   const tabs = document.createElement("div"); tabs.id = "tabs"; $("hud").appendChild(tabs);
   const panes = document.createElement("div"); panes.id = "panes"; $("hud").appendChild(panes);
-  for (const id of ["people", "quality", "api", "deps", "infra", "env", "data", "docs", "secrets"]) { const dp = document.createElement("div"); dp.id = id; dp.className = "pane"; panes.appendChild(dp); }
-  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initEnv(ctx); initData(ctx); initDocs(ctx); initQuality(ctx); initPeople(ctx);
+  for (const id of ["trace", "people", "quality", "api", "deps", "infra", "env", "data", "docs", "secrets"]) { const dp = document.createElement("div"); dp.id = id; dp.className = "pane"; panes.appendChild(dp); }
+  initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initEnv(ctx); initData(ctx); initDocs(ctx); initQuality(ctx); initPeople(ctx); initTrace(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
 
@@ -560,7 +575,7 @@ function buildCity(graph: Graph, layout: Layout) {
   const renderTabs = () => {
     const mt = graph.meta;
     const defs: [string, string, number, boolean][] = [
-      ["people", "People", mt.people?.keyPerson.length ?? 0, false], ["quality", "Structure", (mt.quality?.cycles.length ?? 0) + (mt.quality?.dups.length ?? 0), false],
+      ["trace", "Trace", mt.trace?.entries.length ?? 0, false], ["people", "People", mt.people?.keyPerson.length ?? 0, false], ["quality", "Structure", (mt.quality?.cycles.length ?? 0) + (mt.quality?.dups.length ?? 0), false],
       ["api", "API", (mt.api ?? []).filter((e) => e.dir === "in" && (e.kind === "http" || e.kind === "ws")).length, false],
       ["deps", "Deps", (mt.deps?.undeclared.length ?? 0) + (mt.deps?.declared.filter((d) => d.direct && d.usage === "not-seen" && d.scope !== "dev").length ?? 0), false],
       ["infra", "Infra", mt.infra?.length ?? 0, false], ["env", "Env", mt.env?.length ?? 0, false], ["data", "Data", mt.data?.tables.length ?? 0, false], ["docs", "Docs", mt.docs?.broken.length ?? 0, false], ["secrets", "Secrets", graph.issues.filter((i) => i.source === "secret").length, true],
@@ -603,7 +618,7 @@ function buildCity(graph: Graph, layout: Layout) {
     if (districtsDirty) rebuildDistricts();
     rebuildConn(); placeBuildings(); rebuildFx();
     // keep the panels consistent with the new data
-    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initEnv(ctx); initData(ctx); initDocs(ctx); initQuality(ctx); initPeople(ctx); renderTabs(); rebuildGates();
+    renderStats(); initTop10(ctx); initSearch(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initEnv(ctx); initData(ctx); initDocs(ctx); initQuality(ctx); initPeople(ctx); initTrace(ctx); renderTabs(); rebuildGates();
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
     for (const n of quiet ? [] : u.notes.slice(0, 4)) {
@@ -714,6 +729,7 @@ function buildCity(graph: Graph, layout: Layout) {
     const t = clock.getElapsedTime(), dt = Math.min(0.1, t - last); last = t; uTime.value = prefs.calm ? 0 : t;
     if (anim) { const k = Math.min(1, (performance.now() - anim.t0) / anim.dur), e = easeInOut(k); camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.s0, anim.s1, e); if (k >= 1) anim = null; }
     stepAnim(dt);
+    tracer.update(dt);
     controls.update(); if ((frame++ & 7) === 0) drawMap();
     // label collision avoidance: every few frames, bigger labels claim screen space first; overlapped ones fade out
     if ((frame & 3) === 1 && labels.length) {

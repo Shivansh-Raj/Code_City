@@ -3,6 +3,8 @@ import { summarizeLicenses } from "../../src/licenses";
 import { summarizeNode } from "../../src/summary";
 import type { Graph, GraphNode, Issue } from "../../src/types";
 import type { Layout } from "../../src/layout/layout";
+import { expandTrace, nameOf, type Hop } from "../../src/trace";
+import type { Tracer } from "./tracer";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -18,6 +20,7 @@ export interface UiCtx {
   setColorMode: (m: ColorMode) => void;
   tour: () => void;
   guide: () => void;
+  tracer?: Tracer;
 }
 export type ColorMode = "zone" | "owner" | "churn" | "language" | "structure" | "hotspot" | "changed";
 export interface Filter { lang: string; risk: "all" | "watch" | "high"; recent: number; author: string }
@@ -311,4 +314,43 @@ export function initMinimap(ctx: UiCtx, colorOf: (n: GraphNode) => string, moveT
     c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(cam.x), Z(cam.z)); c.lineTo(X(target.x), Z(target.z)); c.stroke();
     c.fillStyle = "#fff"; c.beginPath(); c.arc(X(target.x), Z(target.z), 3, 0, 7); c.fill();
   };
+}
+
+/** Trace tab: pick an entry point (route, handler, CLI main, job), then watch a pulse follow its recorded call sites. */
+export function initTrace(ctx: UiCtx) {
+  const host = document.getElementById("trace"); if (!host) return;
+  const tr = ctx.graph.meta.trace, tracer = ctx.tracer;
+  if (!tr || !tr.entries.length || !tracer) { host.innerHTML = ""; return; }
+  let active = -1, info = { functions: 0, files: 0, capped: false };
+  const KIND: Record<string, string> = { http: "HTTP", handler: "handler", cli: "CLI", cron: "job", main: "main" };
+  const glyph = (h: Hop) => (h.kind === "exact" ? "→" : h.kind === "inferred" ? "⇢" : h.kind === "external" ? "⇗" : "?");
+  const render = () => {
+    const st = tracer.state, hops = tracer.hops();
+    const entryRows = tr.entries.map((e, i) => `<div class="row${i === active ? " on" : ""}${e.start ? "" : " off"}" data-e="${i}" title="${esc(e.why)}"><span><b>${esc(KIND[e.kind] ?? e.kind)}</b> ${esc(e.label)}</span><i class="k">${esc(e.file.split("/").pop()!)}:${e.line}${e.start ? (e.confidence === "inferred" ? " · inferred" : "") : " · not traceable"}</i></div>`).join("");
+    let player = "";
+    if (active >= 0 && hops.length) {
+      const cur = hops[Math.max(0, st.index)];
+      const crumb = cur ? [...cur.path, ...(cur.kind === "exact" || cur.kind === "inferred" ? [nameOf(cur.to ?? "")] : [])].map((n) => esc(n)).join(" › ") : "";
+      player = `<div class="tracebar"><button data-a="first" title="restart">⏮</button><button data-a="prev" title="previous hop">◀</button><button data-a="play" title="play / pause (Space)">${st.playing ? "⏸" : "▶"}</button><button data-a="next" title="next hop">▶|</button>
+        <select data-a="speed" title="speed">${[0.5, 1, 2, 4].map((v) => `<option value="${v}" ${v === st.speed ? "selected" : ""}>${v}×</option>`).join("")}</select><button data-a="stop" title="clear the trace">✕</button></div>
+        <div class="k">hop ${st.index + 1} / ${hops.length} · ${info.functions} functions in ${info.files} files${info.capped ? " · capped (long trace)" : ""}</div>
+        <div class="crumb">${crumb}</div>
+        <div class="hops">${hops.map((h) => `<div class="row hop ${h.kind}${h.i === st.index ? " on" : ""}${h.i > st.index ? " later" : ""}" data-h="${h.i}" style="padding-left:${6 + h.depth * 10}px" title="${esc(h.why)}"><span>${glyph(h)} ${esc(h.name)}${h.repeat ? " <i class=k>(seen)</i>" : ""}${h.kind === "unknown" ? " <i class=k>unknown</i>" : h.kind === "inferred" ? " <i class=k>inferred</i>" : h.kind === "external" ? ` <i class=k>${esc((h.ext ?? "").replace(/^ext:\w+:/, ""))}</i>` : ""}</span><i class="k">${esc(h.fromFile.split("/").pop()!)}:${h.line}</i></div>`).join("")}</div>
+        <div class="k">solid = named in the source and resolved · dashed violet = inferred (receiver type unknown) · "?" = cannot be followed statically (computed or ambiguous). Library and builtin calls are not hops.</div>`;
+    }
+    host.innerHTML = `<details open><summary>Request trace (${tr.entries.length} entry points)</summary>
+      <div class="k">Pick an entry point. A pulse follows its recorded call sites through the city; everything else dims. Static analysis: dynamic dispatch is shown as unknown, never guessed.</div>
+      ${entryRows}${player}</details>`;
+    host.querySelectorAll<HTMLElement>("[data-e]").forEach((e) => (e.onclick = () => {
+      const i = +e.dataset.e!, en = tr.entries[i]; if (!en.start) return;
+      active = i; const x = expandTrace(tr, en); info = { functions: x.functions, files: x.files, capped: x.capped };
+      tracer.show(x.hops); if (x.hops.length) tracer.play();
+    }));
+    host.querySelectorAll<HTMLElement>("[data-h]").forEach((e) => (e.onclick = () => tracer.seek(+e.dataset.h!)));
+    host.querySelectorAll<HTMLElement>("button[data-a]").forEach((b) => (b.onclick = () => { const a = b.dataset.a; if (a === "play") tracer.toggle(); else if (a === "next") tracer.step(1); else if (a === "prev") tracer.step(-1); else if (a === "first") tracer.restart(); else if (a === "stop") { active = -1; tracer.clear(); } }));
+    const sp = host.querySelector<HTMLSelectElement>("select[data-a=speed]"); if (sp) sp.onchange = () => tracer.setSpeed(+sp.value);
+    { const on = host.querySelector<HTMLElement>(".hop.on"), box = host.querySelector<HTMLElement>(".hops"); if (on && box) box.scrollTop = Math.max(0, on.offsetTop - box.clientHeight / 2); } // scroll the hop list only, not the whole panel
+  };
+  tracer.onChange(render);
+  render();
 }

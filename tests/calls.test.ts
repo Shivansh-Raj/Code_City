@@ -46,3 +46,30 @@ describe("call graph and entry points", () => {
     expect(calls(main.start!)[0]).toMatchObject({ name: "list_items", kind: "exact", to: "app/web.py#list_items" });
   });
 });
+
+import { expandTrace } from "../src/trace.js";
+describe("expandTrace", () => {
+  const g = analyze(FILES);
+  const t = g.meta.trace!;
+  it("walks from the route through service and util in source order, with a breadcrumb", () => {
+    const e = t.entries.find((x) => x.kind === "http")!;
+    const x = expandTrace(t, e);
+    const names = x.hops.map((h) => h.name);
+    expect(names.slice(0, 3)).toEqual(["handle", "clean", "u.clean"]);
+    expect(x.hops[1].path).toEqual(["list_items", "handle"]);
+    expect(x.hops.find((h) => h.kind === "unknown")!.to).toBeNull();
+    expect(x.hops.find((h) => h.kind === "external")!.ext).toBe("ext:thirdparty:requests");
+    expect(x.hops.find((h) => h.name === "u.clean")!.repeat).toBe(true); // clean was already walked via handle
+  });
+  it("starts module-level traces at the guard line", () => {
+    const e = t.entries.find((x) => x.kind === "main")!;
+    expect(expandTrace(t, e).hops[0]).toMatchObject({ name: "list_items", depth: 0 });
+  });
+  it("does not loop on recursion and respects the hop cap", () => {
+    const r = analyze({ "a.py": "def a():\n    b()\ndef b():\n    a()\n\nif __name__ == '__main__':\n    a()\n" }).meta.trace!;
+    const e = r.entries.find((x) => x.kind === "main")!;
+    const x = expandTrace(r, e);
+    expect(x.hops.length).toBeLessThanOrEqual(4);
+    expect(expandTrace(r, e, 1).capped).toBe(true);
+  });
+});

@@ -28,6 +28,20 @@
   #hud .row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   #hud .row i{white-space:nowrap}
   #deps .row{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-size:12px}
+  #tabs{position:sticky;top:-10px;z-index:2;background:rgba(10,14,26,.92);padding:4px 0}
+  #trace .row{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-size:12px;padding:2px 6px;border-radius:5px}
+  #trace .row:hover{background:rgba(120,150,220,.12)}
+  #trace .row.on{background:rgba(103,232,249,.16);outline:1px solid rgba(103,232,249,.35)}
+  #trace .row.off{opacity:.45;cursor:default}
+  #trace .tracebar{display:flex;gap:6px;align-items:center;margin:8px 0 4px}
+  #trace .tracebar button,#trace .tracebar select{background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 9px;cursor:pointer;font-size:12px}
+  #trace .crumb{font-size:12px;color:#67e8f9;margin:4px 0 6px;word-break:break-word}
+  #trace .hops{max-height:230px;overflow:auto;border-top:1px solid rgba(120,150,220,.14);margin-top:4px}
+  #trace .hop.later{opacity:.5}
+  #trace .hop.inferred span{color:#c4b5fd}
+  #trace .hop.unknown span{color:#cbd5e1;font-style:italic}
+  #trace .hop.external span{color:#a78bfa}
+  #hud{max-height:calc(100vh - 28px);overflow-y:auto}
   #hud h1{font-size:15px;margin:0 0 4px;letter-spacing:.04em}
   #hud .sub{opacity:.65;font-size:12px;margin-bottom:8px}
   #hud label{display:block;margin:2px 0;cursor:pointer;font-size:12px}
