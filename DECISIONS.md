@@ -31,3 +31,6 @@ For non-Python languages, exported functions and class members are never reporte
 
 ## Cycle 40: analyzed repos are untrusted input for the UI too
 Every repo-controlled string (paths, names, git authors, commit subjects) must pass escH/esc before innerHTML. Server already binds 127.0.0.1 only.
+
+## Cycle 41: why Origin/Host checks on a localhost server
+WebSockets ignore CORS, so any open website could connect to ws://127.0.0.1:port/live and read repo diffs; DNS rebinding could read /api/graph. Both are now refused.

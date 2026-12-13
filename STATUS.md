@@ -78,3 +78,5 @@ Cycle 38 (README screenshots refreshed at 2x with new UI) DONE. Cycle 39 = open.
 Cycle 39 (empty-repo robustness: shader crash with 0 buildings fixed + empty-state message, tested) DONE. Cycle 40 = open.
 
 Cycle 40 (security: escaped repo-controlled strings in tooltip/toast/bookmark/HUD/time-travel label; XSS regression test) DONE. Cycle 41 = open.
+
+Cycle 41 (server hardening: Host check vs DNS rebinding, Origin check on POST and WebSocket) DONE. Cycle 42 = open.

@@ -25,3 +25,4 @@
 - c38: refreshed docs/img (overview, street, API tab, hotspot) at 2x on the real GPU
 - c39: edge cases (empty dir, docs-only, corrupt/symlink-loop py): analyzer fine; client shader failed to compile with 0 buildings (no instanceColor) - fixed, plus 'Nothing to draw yet' panel and a browser test
 - c40: self security review: hover tooltip, toasts, bookmarks, HUD title and git author were injected unescaped (a file named <img onerror=...> in an analyzed repo would run script); all escaped now, browser regression test added
+- c41: local server rejects non-loopback Host, cross-origin POST and cross-origin WS upgrades (a web page in the same browser could otherwise stream repo changes); tests/security.test.ts

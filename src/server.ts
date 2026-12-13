@@ -14,6 +14,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export async function startServer(city: LiveCity, port = 4173) {
   const app = Fastify({ logger: false });
   const dist = path.resolve(HERE, "../web/dist");
+  // The server is local-only, but any web page open in the same browser can still talk to localhost. Reject requests whose Host is not
+  // loopback (DNS rebinding) and cross-origin state-changing/WS requests, so a random site cannot read the repo or start jobs.
+  const loopbackHost = (h?: string) => !!h && /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(h);
+  const sameOrigin = (o?: string, host?: string) => !o || (() => { try { return new URL(o).host === host; } catch { return false; } })();
+  app.addHook("onRequest", async (req, reply) => {
+    if (!loopbackHost(req.headers.host) || (req.method !== "GET" && !sameOrigin(req.headers.origin, req.headers.host))) return reply.code(403).send({ error: "forbidden" });
+  });
   app.get("/api/graph", async () => slimGraph(city.graph));
   app.get("/api/layout", async () => city.layout);
   // time travel: computed on first request (analyzes sampled commits in a throwaway clone), then cached
@@ -35,7 +42,7 @@ export async function startServer(city: LiveCity, port = 4173) {
   const wss = new WebSocketServer({ noServer: true });
   const clients = new Set<WebSocket>();
   app.server.on("upgrade", (req, socket, head) => {
-    if (req.url?.split("?")[0] !== "/live") { socket.destroy(); return; }
+    if (req.url?.split("?")[0] !== "/live" || !loopbackHost(req.headers.host) || !sameOrigin(req.headers.origin, req.headers.host)) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
       clients.add(ws); ws.on("close", () => clients.delete(ws));
       ws.send(JSON.stringify({ type: "hello", seq: city.seq }));

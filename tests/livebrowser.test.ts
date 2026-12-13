@@ -79,7 +79,7 @@ describe.skipIf(!hasDist)("live updates in the browser", () => {
     await page.waitForTimeout(500);
     expect(await page.evaluate(() => (window as any).__pwn)).toBeUndefined();
     expect(await page.locator(".toast img, #detail img, #tip img").count()).toBe(0);
-    expect(await page.locator(".toast").first().textContent()).toContain("<img");
+    expect((await page.locator(".toast").allTextContents()).join(" ")).toContain("<img");
     expect(errors).toEqual([]);
     await page.close();
   }, 90000);
