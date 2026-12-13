@@ -74,3 +74,5 @@ Cycle 36 (20k-file scale test; spread-overflow crash fixed) DONE. Cycle 37 = ope
 Cycle 37 (payload trim above 60k nodes: 6 most complex functions per file) DONE. Cycle 38 = open.
 
 Cycle 38 (README screenshots refreshed at 2x with new UI) DONE. Cycle 39 = open.
+
+Cycle 39 (empty-repo robustness: shader crash with 0 buildings fixed + empty-state message, tested) DONE. Cycle 40 = open.

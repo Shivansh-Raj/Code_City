@@ -70,3 +70,23 @@ describe.skipIf(!hasDist)("renderer smoke", () => {
     await page.close();
   }, 90000);
 });
+
+describe.skipIf(!fs.existsSync(path.resolve("web/dist/index.html")))("empty repository", () => {
+  it("renders without shader or page errors and explains the empty city", async () => {
+    const { LiveCity } = await import("../src/live/live.js");
+    const { RepoAnalyzer } = await import("../src/analyzer/analyze.js");
+    const { startServer } = await import("../src/server.js");
+    const { makeRepo, rm } = await import("./helpers.js");
+    const { chromium } = await import("playwright");
+    const repo = makeRepo({ "README.md": "hi\n" });
+    const city = new LiveCity(new RepoAnalyzer(repo)); city.init();
+    const s = await startServer(city, 4195);
+    const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+    try {
+      const page = await browser.newPage(); const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+      await page.goto(s.url); await page.waitForSelector("#loading", { state: "detached", timeout: 30000 });
+      expect(await page.textContent("body")).toContain("Nothing to draw yet");
+      expect(errors).toEqual([]);
+    } finally { await browser.close(); await s.close(); rm(repo); }
+  }, 60000);
+});

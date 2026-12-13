@@ -127,6 +127,7 @@ function buildCity(graph: Graph, layout: Layout) {
   const aGrid = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3), aDim = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
   bGeo.setAttribute("aInfo", aInfo); bGeo.setAttribute("aDmg", aDmg); bGeo.setAttribute("aGrid", aGrid); bGeo.setAttribute("aDim", aDim);
   const buildings = new THREE.InstancedMesh(bGeo, bMat, CAP);
+  buildings.setColorAt(0, new THREE.Color("#ffffff")); // allocate instanceColor even for an empty city, else the shader lacks vColor and fails to compile
   buildings.count = 0; buildings.frustumCulled = false; // instances come and go
   const heightOf = (e: LayoutEntry) => (heightMode === "sloc" ? e.h : e.hComplexity) ?? 1;
   const addSlot = (id: string, e: LayoutEntry, spawn: boolean): Slot => {
@@ -676,6 +677,7 @@ function buildCity(graph: Graph, layout: Layout) {
     connect();
   }
 
+  if (!layout.stats.buildings) { const m = document.createElement("div"); m.className = "panel"; m.style.cssText = "left:50%;top:45%;transform:translate(-50%,-50%);text-align:center;max-width:420px;font-size:13px;z-index:5"; m.innerHTML = `<b>Nothing to draw yet</b><div class="k" style="margin-top:6px">No analyzable source files were found${graph.meta.unparsable.length ? ` (${graph.meta.unparsable.length} could not be parsed)` : ""}. Non-code files appear as flat lots, if any. Add or edit a source file and the city will grow live.</div>`; document.body.appendChild(m); }
   addEventListener("resize", resize); resize();
   const clock = new THREE.Clock(); let frame = 0, last = 0;
   renderer.setAnimationLoop(() => {
