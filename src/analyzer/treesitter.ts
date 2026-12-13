@@ -71,7 +71,40 @@ const INTERESTING = new Set([...DECISION_TYPES, "binary_expression", "binary", "
   "call_expression", "call", "command", "include_expression", "require_expression"]);
 const NAME_FIELDS = ["name", "declarator"];
 
-interface Fn { name: string; qualname: string; line: number; endLine: number; complexity: number; kind: string; exported?: boolean }
+export interface CallRef { line: number; name: string; dyn: boolean }
+interface Fn { name: string; qualname: string; line: number; endLine: number; complexity: number; kind: string; exported?: boolean; calls?: CallRef[] }
+const MAX_CALLS = 80;
+/** Dotted text of a JS/TS call target (a, a.b, this.x.y); "?" marks a receiver computed at runtime; null = the callee itself is computed. */
+function calleeText(n: TS | null | undefined): string | null {
+  if (!n) return null;
+  if (n.type === "identifier") return String(n.text);
+  if (n.type === "this") return "this";
+  if (n.type === "member_expression") {
+    const prop = n.childForFieldName?.("property"), obj = n.childForFieldName?.("object");
+    if (!prop || !/identifier/.test(prop.type)) return null;
+    const o = calleeText(obj);
+    return (o ?? "?") + "." + String(prop.text);
+  }
+  if (n.type === "parenthesized_expression" || n.type === "non_null_expression" || n.type === "await_expression") return calleeText(n.namedChildren?.[0]);
+  return null;
+}
+/** Names bound by one JS/TS import statement: default, namespace and named (with aliases). */
+function importBindings(node: TS): { alias: string; name: string; kind: "named" | "default" | "ns" }[] {
+  const out: { alias: string; name: string; kind: "named" | "default" | "ns" }[] = [];
+  for (const c of node.namedChildren ?? []) {
+    if (c.type !== "import_clause") continue;
+    for (const d of c.namedChildren ?? []) {
+      if (d.type === "identifier") out.push({ alias: String(d.text), name: "default", kind: "default" });
+      else if (d.type === "namespace_import") { const id = d.namedChildren?.[0]; if (id) out.push({ alias: String(id.text), name: "*", kind: "ns" }); }
+      else if (d.type === "named_imports") for (const sp of d.namedChildren ?? []) {
+        if (sp.type !== "import_specifier") continue;
+        const nm = sp.childForFieldName?.("name"), al = sp.childForFieldName?.("alias");
+        if (nm) out.push({ alias: String((al ?? nm).text), name: String(nm.text), kind: "named" });
+      }
+    }
+  }
+  return out;
+}
 
 function nameOf(node: TS): string {
   let n = node.childForFieldName?.("name");
@@ -93,7 +126,7 @@ function nameOf(node: TS): string {
 
 const unquote = (s: string) => s.replace(/^[`'"]|[`'"]$/g, "");
 
-export function analyzeTree(text: string, lang: string, rel: string): (ApproxResult & { functions: Fn[]; classes: number; syntaxErrors: boolean }) | null {
+export function analyzeTree(text: string, lang: string, rel: string): (ApproxResult & { functions: Fn[]; classes: number; syntaxErrors: boolean; moduleCalls: CallRef[] }) | null {
   if (!parsers.size) return null;
   const gname = lang === "typescript" && /\.tsx$/i.test(rel) ? "tsx" : lang === "javascript" && /\.jsx$/i.test(rel) ? "javascript" : lang;
   const g = parsers.get(GRAMMAR[gname] ?? "");
@@ -101,7 +134,8 @@ export function analyzeTree(text: string, lang: string, rel: string): (ApproxRes
   const tree = g.parser.parse(text);
   if (!tree) return null;
   try {
-    const functions: Fn[] = [], imports: { module: string; line: number }[] = [], stack: (Fn | null)[] = [];
+    const functions: Fn[] = [], imports: { module: string; line: number; bind?: ReturnType<typeof importBindings> }[] = [], stack: (Fn | null)[] = [], moduleCalls: CallRef[] = [];
+    const jsLike = lang === "javascript" || lang === "typescript";
     let classes = 0;
     const lines = text.split(/\r?\n/);
     const cursor = tree.walk();
@@ -128,11 +162,27 @@ export function analyzeTree(text: string, lang: string, rel: string): (ApproxRes
             let mod = src ? unquote(String(src.text)) : "";
             if (!mod) mod = String(node.text).replace(/^(import|use|using|#include|namespace)\s+(static\s+)?/, "").replace(/[;\s]+$/, "");
             if (t === "import_declaration" && lang === "go") { /* grouped imports are visited as import_spec */ }
-            else if (mod) imports.push({ module: unquote(mod.replace(/^<|>$/g, (c) => (c === "<" ? "<" : ">"))), line: node.startPosition.row + 1 });
+            else if (mod) imports.push({ module: unquote(mod.replace(/^<|>$/g, (c) => (c === "<" ? "<" : ">"))), line: node.startPosition.row + 1, ...(jsLike && t === "import_statement" ? { bind: importBindings(node) } : {}) });
           } else if (t === "export_statement" && node.childForFieldName?.("source")) imports.push({ module: unquote(String(node.childForFieldName("source").text)), line: node.startPosition.row + 1 });
           else if (t === "call_expression" || t === "call" || t === "command" || t === "include_expression" || t === "require_expression") {
             const fn = node.childForFieldName?.("function") ?? node.childForFieldName?.("method") ?? node.childForFieldName?.("name") ?? node.namedChildren?.[0];
             const ft = fn ? String(fn.text) : "";
+            if (jsLike && t === "call_expression" && ft !== "require" && ft !== "import") { // call graph: who calls what, with the line (resolved later, in calls.ts)
+              const target = calleeText(fn), list = top ? (top.calls ??= []) : moduleCalls;
+              if (list.length < MAX_CALLS) list.push({ line: node.startPosition.row + 1, name: target ?? "", dyn: target === null });
+            }
+            if (jsLike && ft === "require") { // const x = require("m") / const { a, b: c } = require("m")
+              const arg = node.childForFieldName?.("arguments")?.namedChildren?.[0], decl = node.parent;
+              if (arg && /string/.test(arg.type) && decl?.type === "variable_declarator") {
+                const target = decl.childForFieldName?.("name"), bind: ReturnType<typeof importBindings> = [];
+                if (target?.type === "identifier") bind.push({ alias: String(target.text), name: "*", kind: "ns" });
+                else if (target?.type === "object_pattern") for (const pr of target.namedChildren ?? []) {
+                  if (pr.type === "shorthand_property_identifier_pattern") bind.push({ alias: String(pr.text), name: String(pr.text), kind: "named" });
+                  else if (pr.type === "pair_pattern") { const k = pr.childForFieldName?.("key"), v = pr.childForFieldName?.("value"); if (k && v) bind.push({ alias: String(v.text), name: String(k.text), kind: "named" }); }
+                }
+                if (bind.length) imports.push({ module: unquote(String(arg.text)), line: node.startPosition.row + 1, bind });
+              }
+            }
             if (/^(require|require_relative|import|source|\.)$/.test(ft) || (lang === "shell" && (ft === "source" || ft === "."))) {
               const args = node.childForFieldName?.("arguments") ?? node.namedChildren?.[1];
               const first = args?.namedChildren?.[0] ?? args;
@@ -160,6 +210,6 @@ export function analyzeTree(text: string, lang: string, rel: string): (ApproxRes
     });
     functions.sort((a, b) => a.line - b.line || a.endLine - b.endLine);
     const cMax = functions.reduce((m, f) => Math.max(m, f.complexity), 0);
-    return { loc: lines.length, sloc, markers, complexity: Math.max(1, cMax), imports, functions, classes, syntaxErrors: tree.rootNode.hasError };
+    return { loc: lines.length, sloc, markers, complexity: Math.max(1, cMax), imports, functions, classes, syntaxErrors: tree.rootNode.hasError, moduleCalls };
   } finally { tree.delete(); }
 }

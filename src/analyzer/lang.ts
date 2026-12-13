@@ -27,7 +27,7 @@ const IMPORT_RE: Record<string, RegExp> = {
 const BRANCH_RE = /\b(if|for|while|case|catch|guard|elif|else if)\b|&&|\|\||\?\s/g;
 
 export interface ApproxResult {
-  loc: number; sloc: number; markers: { line: number; text: string }[]; complexity: number; imports: { module: string; line: number }[];
+  loc: number; sloc: number; markers: { line: number; text: string }[]; complexity: number; imports: { module: string; line: number; bind?: { alias: string; name: string; kind: "named" | "default" | "ns" }[] }[];
 }
 
 /** Regex-only fallback. Complexity here is a rough branch-keyword count, so callers must mark results `approximate`. */

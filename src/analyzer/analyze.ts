@@ -130,7 +130,7 @@ export function detectServices(
 /** One analyzed file; cached between incremental refreshes (keyed by relative path, invalidated by mtime+size). */
 export interface Parsed {
   rel: string; lang: string | null; archive: boolean; bytes: number; mtimeMs: number; loc?: number; sloc?: number;
-  quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>; tree?: { functions: { exported?: boolean; kind?: string; name: string; qualname: string; line: number; endLine: number; complexity: number }[]; classes: number };
+  quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>; tree?: { moduleCalls?: { line: number; name: string; dyn: boolean }[]; functions: { calls?: { line: number; name: string; dyn: boolean }[]; exported?: boolean; kind?: string; name: string; qualname: string; line: number; endLine: number; complexity: number }[]; classes: number };
   markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; secrets?: SecretHit[]; windows?: { h: number; line: number }[]; idents?: Record<string, number>; unparsable?: string;
 }
 
@@ -197,7 +197,7 @@ export class RepoAnalyzer {
           }
         } else if (lang) {
           const t = treeSitterReady() ? analyzeTree(readText(), lang, rel) : null;
-          if (t) { p.approx = t; p.tree = { functions: t.functions, classes: t.classes }; p.quality = t.syntaxErrors ? "approximate" : "exact"; }
+          if (t) { p.approx = t; p.tree = { functions: t.functions, classes: t.classes, moduleCalls: t.moduleCalls }; p.quality = t.syntaxErrors ? "approximate" : "exact"; }
           else { p.approx = analyzeApprox(readText(), lang); p.quality = "approximate"; }
           p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers;
         }
@@ -286,6 +286,7 @@ export class RepoAnalyzer {
           let id = `${p.rel}#${f.qualname}`;
           const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
           if (!fnIds.has(`${p.rel}#${f.qualname}`)) fnIds.set(`${p.rel}#${f.qualname}`, id);
+        fnIds.set(`${p.rel}#${f.qualname}@${f.line}`, id); // anonymous and redefined functions share a name: the line tells them apart
           nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role,
             lang: "python", service: serviceOf(p.rel), quality: "exact", line: f.line, endLine: f.endLine,
             metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity, ...(f.decorated ? { decorated: 1 } : {}), ...(f.kind === "method" ? { method: 1 } : {}) } });
@@ -300,6 +301,8 @@ export class RepoAnalyzer {
       for (const f of p.tree.functions) {
         let id = `${p.rel}#${f.qualname}`;
         const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
+        if (!fnIds.has(`${p.rel}#${f.qualname}`)) fnIds.set(`${p.rel}#${f.qualname}`, id);
+        fnIds.set(`${p.rel}#${f.qualname}@${f.line}`, id); // anonymous and redefined functions share a name: the line tells them apart
         nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role,
           lang: p.lang, service: serviceOf(p.rel), quality: p.quality, line: f.line, endLine: f.endLine, metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity, ...(f.exported ? { exported: 1 } : {}), ...(f.kind && /^(method_definition|method_declaration|constructor_declaration|method|singleton_method)$/.test(f.kind) ? { method: 1 } : {}) } });
         cSum += f.complexity; cMax = Math.max(cMax, f.complexity);
@@ -391,6 +394,18 @@ export class RepoAnalyzer {
   const trace = py.available ? buildCallGraph({
     files: parsed.filter((p) => p.py && !p.py.error && !p.archive).map((p) => ({ rel: p.rel, py: p.py!, role: nodes.get(p.rel)?.role ?? null })),
     idx, endpoints: apiAll, ensureExternal, stdlib: py.stdlib, fnIds,
+    js: {
+      files: parsed.filter((p) => p.tree && (p.lang === "javascript" || p.lang === "typescript") && !p.archive).map((p) => ({ rel: p.rel, role: nodes.get(p.rel)?.role ?? null, functions: p.tree!.functions, moduleCalls: p.tree!.moduleCalls ?? [], imports: p.approx?.imports ?? [] })),
+      resolve: (from, mod) => {
+        if (mod.startsWith(".")) {
+          const target = path.posix.normalize(path.posix.join(dirOf(from), mod)), stem = target.replace(/\.(?:[cm]?js|jsx)$/, "");
+          const hit = [target, ...["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"].map((e) => `${stem}.${e}`), ...["ts", "tsx", "js", "jsx"].map((e) => `${target}/index.${e}`)].find((c) => nodes.get(c)?.kind === "file");
+          return hit ? { files: [hit] } : null;
+        }
+        const r = resolveImport("typescript", from, mod, importCtx);
+        return r && "external" in r ? r : r && "files" in r && r.files.length ? { files: r.files } : null;
+      },
+    },
   }) : undefined;
 
   const qualityReport = computeStructure(nodes, edges, parsed, apiAll);

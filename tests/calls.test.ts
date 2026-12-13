@@ -73,3 +73,30 @@ describe("expandTrace", () => {
     expect(expandTrace(r, e, 1).capped).toBe(true);
   });
 });
+
+import { beforeAll as beforeAllTs } from "vitest";
+import { initTreeSitter } from "../src/analyzer/treesitter.js";
+
+describe("JS/TS call graph", () => {
+  let t: NonNullable<ReturnType<typeof analyze>["meta"]["trace"]>;
+  beforeAllTs(async () => {
+    expect(await initTreeSitter()).toBe(true);
+    t = analyze({
+    "package.json": '{"name":"x","dependencies":{"express":"4"}}',
+    "src/server.ts": "import express from 'express';\nimport { handle } from './service';\nimport * as util from './util';\nconst app = express();\napp.get('/items', async (req, res) => { const r = handle(1); util.clean(r); fns[0](r); res.json(r); });\nclass Box { run() { return this.help(); } help() { return 1; } }\n",
+    "src/service.ts": "import { clean } from './util';\nexport function handle(x: number) { return clean(x); }\n",
+    "src/util.ts": "export function clean(v: number) { return v; }\n",
+    }).meta.trace!;
+  });
+  it("resolves named imports, namespace imports and this-calls; marks computed and external calls", () => {
+    const route = t.entries.find((e) => e.kind === "http")!;
+    expect(route.label).toBe("GET /items");
+    const cs = t.calls[route.start!];
+    expect(cs.find((c) => c.name === "handle")).toMatchObject({ kind: "exact", to: "src/service.ts#handle" });
+    expect(cs.find((c) => c.name === "util.clean")).toMatchObject({ kind: "exact", to: "src/util.ts#clean" });
+    expect(cs.find((c) => c.name === "<computed>")?.kind).toBe("unknown");
+    expect(t.calls["src/server.ts#run"].find((c) => c.name === "this.help")).toMatchObject({ kind: "inferred", to: "src/server.ts#help" });
+    expect(t.calls["src/server.ts#<module>"].find((c) => c.name === "express")).toMatchObject({ kind: "external", ext: "ext:thirdparty:express" });
+    expect(expandTrace(t, route).hops.map((h) => h.name).slice(0, 3)).toEqual(["handle", "clean", "util.clean"]);
+  });
+});

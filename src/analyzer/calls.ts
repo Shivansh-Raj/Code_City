@@ -23,6 +23,8 @@ export interface Entry {
 export interface TraceData { calls: Record<string, CallSite[]>; entries: Entry[]; fnCount: number; callCount: number; truncated?: boolean }
 
 const BUILTINS = new Set("print len range int str float bool list dict set tuple min max sum abs sorted reversed enumerate zip map filter any all isinstance issubclass getattr setattr hasattr type super open repr id hash iter next round format bytes bytearray frozenset object property staticmethod classmethod callable vars dir input exit quit compile eval exec divmod pow chr ord hex bin oct slice memoryview complex ascii globals locals".split(" "));
+const JS_GLOBALS = new Set("require setTimeout setInterval clearTimeout clearInterval parseInt parseFloat String Number Boolean Array Object Promise Symbol Error JSON Math Date RegExp Map Set fetch encodeURIComponent decodeURIComponent isNaN queueMicrotask structuredClone".split(" "));
+const JS_COMMON = new Set("log error warn info debug then catch finally map filter forEach reduce some every includes indexOf slice splice push shift unshift concat flat flatMap keys values entries has delete addEventListener removeEventListener on off once emit call apply bind toString toFixed toLowerCase toUpperCase trim split test exec match matchAll replaceAll padStart padEnd stringify parse resolve reject all race allSettled assign freeze isArray from of now random floor ceil round max min abs".split(" "));
 const COMMON_METHODS = new Set("get set add append extend update pop items keys values join split rsplit strip lstrip rstrip format replace lower upper encode decode read write readline close open copy clear remove insert sort index count find startswith endswith send run start stop put wait cancel result done submit flush seek tell fetch load dump dumps loads search match group groups sub findall isoformat strftime total_seconds hexdigest digest".split(" "));
 export const MODULE_SCOPE = "<module>";
 const MAX_CALLS_TOTAL = 30_000;
@@ -34,6 +36,14 @@ export interface CallInput {
   ensureExternal: (name: string, cat: "stdlib" | "thirdparty") => string;
   stdlib: Set<string>;
   fnIds: Map<string, string>; // `${file}#${qualname}` -> node id (handles duplicate-name suffixes)
+  /** tree-sitter languages (JS/TS): same graph, resolved through the language's import resolver */
+  js?: { files: JsFileIn[]; resolve: (from: string, mod: string) => { files: string[] } | { external: string; cat: "stdlib" | "thirdparty" } | null };
+}
+export interface JsFileIn {
+  rel: string; role: string | null;
+  functions: { name: string; qualname: string; line: number; endLine: number; kind?: string; exported?: boolean; calls?: { line: number; name: string; dyn: boolean }[] }[];
+  moduleCalls: { line: number; name: string; dyn: boolean }[];
+  imports: { module: string; line: number; bind?: { alias: string; name: string; kind: "named" | "default" | "ns" }[] }[];
 }
 
 type Binding = { kind: "module"; file: string; dotted: string } | { kind: "symbol"; file: string; name: string } | { kind: "external"; name: string };
@@ -41,6 +51,7 @@ type Binding = { kind: "module"; file: string; dotted: string } | { kind: "symbo
 export function buildCallGraph(inp: CallInput): TraceData {
   const byFile = new Map(inp.files.map((f) => [f.rel, f]));
   const fnOf = (file: string, qual: string) => inp.fnIds.get(`${file}#${qual}`);
+  const fnAtLine = (file: string, fn: { qualname: string; line: number }) => inp.fnIds.get(`${file}#${fn.qualname}@${fn.line}`) ?? fnOf(file, fn.qualname);
   // methods by bare name across product code (for the "exactly one method with this name" inference)
   const methodsByName = new Map<string, string[]>();
   for (const f of inp.files) {
@@ -168,7 +179,7 @@ export function buildCallGraph(inp: CallInput): TraceData {
   for (const f of inp.files) {
     if (f.role !== "product") continue;
     const scopes: { key: string; qual: string; list: { line: number; name: string; dyn: boolean }[] }[] = [];
-    for (const fn of f.py.functions) { const id = fnOf(f.rel, fn.qualname); if (id && fn.calls?.length) scopes.push({ key: id, qual: fn.qualname, list: fn.calls }); fnCount++; }
+    for (const fn of f.py.functions) { const id = fnAtLine(f.rel, fn); if (id && fn.calls?.length) scopes.push({ key: id, qual: fn.qualname, list: fn.calls }); fnCount++; }
     if (f.py.moduleCalls?.length) scopes.push({ key: `${f.rel}#${MODULE_SCOPE}`, qual: "", list: f.py.moduleCalls });
     for (const sc of scopes) {
       const out: CallSite[] = [];
@@ -180,6 +191,78 @@ export function buildCallGraph(inp: CallInput): TraceData {
       if (total + out.length > MAX_CALLS_TOTAL) { truncated = true; continue; }
       total += out.length;
       calls[sc.key] = out;
+    }
+  }
+
+  // ---- JS / TS call graph ---------------------------------------------------------------------------------------
+  if (inp.js) {
+    const jf = new Map(inp.js.files.map((f) => [f.rel, f]));
+    const isMethodKind = (k?: string) => /method/.test(k ?? "");
+    const jsMethods = new Map<string, string[]>(), jsAny = new Set<string>();
+    for (const f of inp.js.files) for (const fn of f.functions) {
+      jsAny.add(fn.name);
+      if (f.role === "product" && isMethodKind(fn.kind)) { const id = fnOf(f.rel, fn.qualname); if (id) (jsMethods.get(fn.name) ?? jsMethods.set(fn.name, []).get(fn.name)!).push(id); }
+    }
+    const jb = new Map<string, Map<string, Binding & { ext?: "stdlib" | "thirdparty"; star?: boolean }>>();
+    const jsBindings = (file: string) => {
+      let m = jb.get(file); if (m) return m;
+      m = new Map(); jb.set(file, m);
+      for (const imp of jf.get(file)?.imports ?? []) {
+        const r = inp.js!.resolve(file, imp.module);
+        for (const b of imp.bind ?? []) {
+          if (!r) continue;
+          if ("external" in r) m.set(b.alias, { kind: "external", name: r.external, ext: r.cat });
+          else if (b.kind === "ns") m.set(b.alias, { kind: "module", file: r.files[0], dotted: imp.module });
+          else m.set(b.alias, { kind: "symbol", file: r.files[0], name: b.name });
+        }
+      }
+      return m;
+    };
+    const findJs = (file: string, name: string, depth = 0): string | null => {
+      const d = fnOf(file, name); if (d) return d;
+      if (depth >= 2) return null;
+      const b = jsBindings(file).get(name); // re-export through an index file
+      return b?.kind === "symbol" ? findJs(b.file, b.name, depth + 1) : null;
+    };
+    const extHop = (line: number, name: string, b: { name: string; ext?: "stdlib" | "thirdparty" }): CallSite => ({ line, name, kind: "external", ext: inp.ensureExternal(b.name, b.ext ?? "thirdparty"), why: `call into ${b.name}` });
+    const resolveJs = (file: string, scope: string, c: { line: number; name: string; dyn: boolean }): CallSite | null => {
+      const { line, name } = c;
+      if (c.dyn || !name) return { line, name: "<computed>", kind: "unknown", why: "the callee is computed at runtime (subscript, call result or an expression); it cannot be followed statically" };
+      const parts = name.split("."), root = parts[0], last = parts[parts.length - 1], b = jsBindings(file).get(root);
+      if (parts.length === 1) {
+        const nested = fnOf(file, `${scope}.${root}`), own = nested ?? fnOf(file, root);
+        if (own && own !== fnOf(file, scope)) return { line, name, kind: "exact", to: own, why: `defined in ${file}` };
+        if (own) return { line, name, kind: "exact", to: own, why: `recursive call in ${file}` };
+        if (b?.kind === "symbol") { const hit = findJs(b.file, b.name); if (hit) return { line, name, kind: "exact", to: hit, why: `imported from ${b.file}` };
+          if (b.name === "default") { const exp = (jf.get(b.file)?.functions ?? []).filter((f) => f.exported && !isMethodKind(f.kind)); if (exp.length === 1) return { line, name, kind: "inferred", to: fnOf(b.file, exp[0].qualname), why: `default import of ${b.file}; its only exported function` }; }
+          return /^[A-Z]/.test(b.name) ? null : { line, name, kind: "unknown", why: `imported from ${b.file}, but no function of that name is defined there` }; }
+        if (b?.kind === "external") return extHop(line, name, b);
+        return jsAny.has(root) && !JS_GLOBALS.has(root) ? { line, name, kind: "unknown", why: `a function named ${root} exists, but it is not imported or defined in this scope` } : null;
+      }
+      if (b?.kind === "external") return extHop(line, name, b);
+      if (b?.kind === "module" && parts.length === 2) { const hit = findJs(b.file, last); return hit ? { line, name, kind: "exact", to: hit, why: `${root} = ${b.dotted} (${b.file})` } : { line, name, kind: "unknown", why: `${last} is not defined in ${b.file}` }; }
+      if (b?.kind === "symbol" && parts.length === 2) { // ImportedClass.method()
+        const hit = fnOf(b.file, last); if (hit) return { line, name, kind: "inferred", to: hit, why: `${last} in ${b.file}; ${root} may be a class or an object` };
+      }
+      if (root === "this" && parts.length === 2) { const hit = fnOf(file, last); if (hit) return { line, name, kind: "inferred", to: hit, why: `this.${last}() resolved in ${file}; a subclass may override it` }; }
+      if (COMMON_METHODS.has(last) || JS_COMMON.has(last)) return null;
+      const cands = jsMethods.get(last) ?? [];
+      if (cands.length === 1) return { line, name, kind: "inferred", to: cands[0], why: `receiver type unknown; ${last} is the only method of that name in the repo` };
+      if (cands.length > 1) return { line, name, kind: "unknown", why: `receiver type unknown; ${cands.length} methods are named ${last}` };
+      return null;
+    };
+    for (const f of inp.js.files) {
+      if (f.role !== "product") continue;
+      const scopes: { key: string; qual: string; list: { line: number; name: string; dyn: boolean }[] }[] = [];
+      for (const fn of f.functions) { const id = fnAtLine(f.rel, fn); fnCount++; if (id && fn.calls?.length) scopes.push({ key: id, qual: fn.qualname, list: fn.calls }); }
+      if (f.moduleCalls.length) scopes.push({ key: `${f.rel}#${MODULE_SCOPE}`, qual: "", list: f.moduleCalls });
+      for (const sc of scopes) {
+        const out: CallSite[] = [];
+        for (const c of sc.list) { const r = resolveJs(f.rel, sc.qual, c); if (r) out.push(r); }
+        if (!out.length) continue;
+        if (total + out.length > MAX_CALLS_TOTAL) { truncated = true; continue; }
+        total += out.length; calls[sc.key] = out;
+      }
     }
   }
 
@@ -201,6 +284,21 @@ export function buildCallGraph(inp: CallInput): TraceData {
       const guard = e.via === "__main__ guard";
       const start = `${e.file}#${MODULE_SCOPE}`;
       if (calls[start]) add({ id: `main:${e.file}:${e.line}`, kind: "main", label: e.path, file: e.file, line: e.line, start, fromLine: guard ? e.line : undefined, confidence: "detected", why: guard ? "`if __name__ == \"__main__\"` block" : "__main__.py runs on `python -m`" });
+    }
+  }
+  if (inp.js) {
+    const jsFile = new Map(inp.js.files.map((f) => [f.rel, f]));
+    for (const e of inp.endpoints) {
+      const f = jsFile.get(e.file);
+      if (!f || e.dir !== "in" || (e.kind !== "http" && e.kind !== "ws" && e.kind !== "cron")) continue;
+      const fn = f.functions.filter((x) => x.line >= e.line && x.line <= e.line + 2).sort((a, z) => a.line - z.line || a.endLine - z.endLine)[0];
+      const id = fn ? fnAtLine(f.rel, fn) ?? null : null;
+      const label = e.kind === "cron" ? e.path : `${e.method} ${e.path}`;
+      add({ id: `${e.kind}:${label}@${e.file}:${e.line}`, kind: e.kind === "cron" ? "cron" : "http", label, file: e.file, line: e.line, start: id, confidence: "detected", why: id ? `${e.via}: inline handler on this line` : `${e.via}: the handler is passed by reference or built at runtime, so the trace cannot start from it` });
+    }
+    for (const f of inp.js.files) { // entry files by convention (cli / main / server / index at the top of a package): inferred
+      if (f.role !== "product" || !/(^|\/)(cli|main|server|app|index)\.(ts|tsx|js|mjs|cjs)$/.test(f.rel) || f.rel.split("/").length > 3 || !calls[`${f.rel}#${MODULE_SCOPE}`]) continue;
+      add({ id: `main:${f.rel}`, kind: "main", label: `run ${f.rel}`, file: f.rel, line: 1, start: `${f.rel}#${MODULE_SCOPE}`, confidence: "inferred", why: "file named like an entry point; its top-level statements run when it is executed" });
     }
   }
   // handler conventions (inferred from names/decorators; labelled so)
