@@ -445,7 +445,7 @@ function buildCity(graph: Graph, layout: Layout) {
       .map(([id, t, on]) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${t}</label>`).join("")}</details>`;
   const renderStats = () => {
     const nHigh = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk && n.risk.level !== "healthy" && n.risk.level !== "watch").length;
-    $("hudstats").innerHTML = `${layout.stats.buildings} buildings · ${layout.stats.districts} districts<br>${layout.world.roads.filter((r) => r.cls === "product").length} roads · ${layout.world.bridges.length} bridges · ${nHigh} high-risk product files<br>commit ${graph.meta.commit?.slice(0, 8) ?? "n/a"} · ${isServiceView ? "service" : "file"}-level view`;
+    $("hudstats").innerHTML = `${layout.stats.buildings} buildings · ${layout.stats.districts} districts<br>${layout.world.roads.filter((r) => r.cls === "product").length} roads (between districts) · ${layout.world.bridges.length} bridges · ${nHigh} high-risk product files<br>commit ${graph.meta.commit?.slice(0, 8) ?? "n/a"} · ${isServiceView ? "service" : "file"}-level view`;
   };
   renderStats();
   // screenshot: render, then read the canvas in the same task (the drawing buffer is cleared after compositing)
