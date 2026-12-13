@@ -142,3 +142,16 @@ describe("flat repositories", () => {
     expect(classifyZones(new Map([["(root)", 0], ["pkg", 5000]]), DEFAULT_CONFIG).get("(root)")).toBe("aux");
   });
 });
+
+describe("flat repo root tests", () => {
+  it("marks root-level test files as tests, not product", () => {
+    const g = analyzeRepo(repo({
+      "core.py": "def f(a):\n    return a\n".repeat(20),
+      "test_core.py": "from core import f\n\ndef test_f():\n    assert f(1) == 1\n",
+      "util.py": "def g():\n    return 2\n".repeat(20),
+    }));
+    const role = (id: string) => g.nodes.find((n) => n.id === id)!.role;
+    expect(role("test_core.py")).toBe("tests");
+    expect(role("core.py")).toBe("product");
+  });
+});

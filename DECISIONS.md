@@ -40,3 +40,4 @@ git honors core.fsmonitor/core.pager/diff.external from the repo's own config. E
 
 ## Cycle 49: root zone
 (root) used to be always aux. Flat packages (single dir of modules) then had no product code. Now (root) competes like any zone; helper scripts at the root of a big repo still fall below the 25% bar.
+- c52: ROOT_TEST_RE applies only to the (root) zone; test files inside product dirs are still not split out (static test-link covers them).

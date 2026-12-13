@@ -100,3 +100,5 @@ Cycle 49 (flat repos: root-level code can be product) DONE. Cycle 50 = open.
 Cycle 50 (visual re-check of flat asyncio after root-zone change: renders, 132 import edges, 0 errors; HUD 'roads' counts inter-district roads only so a flat package shows 0) DONE. Cycle 51 = open.
 
 Cycle 51 (HUD says 'roads (between districts)' so flat repos with file imports are not misread as 'no imports') DONE. Cycle 52 = open.
+
+Cycle 52 (root-level test_*/*_test/*.spec files in flat repos get role=tests; test added; 98 tests green) DONE. Cycle 53 = open.

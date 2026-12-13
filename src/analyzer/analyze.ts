@@ -24,6 +24,7 @@ import { analyzeDeps, type ExternalUse } from "./deps.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
 export const ANALYZER_VERSION = "0.1.0";
+const ROOT_TEST_RE = /(^|\/)(test_[^/]*\.py|[^/]*_test\.(py|go)|[^/]*\.(test|spec)\.[jt]sx?|conftest\.py)$/;
 const TEST_DIR_RE = /^(tests?|__tests__|specs?|e2e)$/i;
 
 export interface AnalyzeOptions {
@@ -256,10 +257,11 @@ export class RepoAnalyzer {
     const d = dirOf(p.rel);
     if (d !== ".") ensureDir(d);
     const top = topOf(p.rel);
+    const role = top === "(root)" && ROOT_TEST_RE.test(p.rel) ? "tests" : roles.get(top) ?? "aux"; // root-level test files in flat repos
     const m: Metrics = { bytes: p.bytes, files: 1 };
     if (!p.archive && p.loc !== undefined) { m.loc = p.loc; m.sloc = p.sloc; m.markers = p.markers.length; }
     nodes.set(p.rel, {
-      id: p.rel, kind: "file", name: p.rel.split("/").pop()!, path: p.rel, parent: d, zone: top, role: roles.get(top) ?? "aux",
+      id: p.rel, kind: "file", name: p.rel.split("/").pop()!, path: p.rel, parent: d, zone: top, role,
       lang: p.lang, archive: p.archive || undefined, service: serviceOf(p.rel), quality: p.quality, metrics: m,
     });
     // markers -> issues
@@ -277,7 +279,7 @@ export class RepoAnalyzer {
         for (const f of p.py.functions) {
           let id = `${p.rel}#${f.qualname}`;
           const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
-          nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role: roles.get(top) ?? "aux",
+          nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role,
             lang: "python", service: serviceOf(p.rel), quality: "exact", line: f.line, endLine: f.endLine,
             metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity } });
           cSum += f.complexity; cMax = Math.max(cMax, f.complexity);
@@ -291,7 +293,7 @@ export class RepoAnalyzer {
       for (const f of p.tree.functions) {
         let id = `${p.rel}#${f.qualname}`;
         const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
-        nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role: roles.get(top) ?? "aux",
+        nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role,
           lang: p.lang, service: serviceOf(p.rel), quality: p.quality, line: f.line, endLine: f.endLine, metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity, ...(f.exported ? { exported: 1 } : {}), ...(f.kind && /^(method_definition|method_declaration|constructor_declaration|method|singleton_method)$/.test(f.kind) ? { method: 1 } : {}) } });
         cSum += f.complexity; cMax = Math.max(cMax, f.complexity);
       }
