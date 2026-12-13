@@ -17,7 +17,7 @@ npx code-city export <repo> [--out=city.html]   # one self-contained HTML file (
 - `owner/name` or a GitHub URL is cloned into `target/` (full history, hooks disabled, then made read-only). It is never pushed anywhere.
 - The analyzed repo is **read-only input**. Its code is only *parsed* (Python `ast.parse` in an isolated, scrubbed-env process); it is never imported or executed.
 - Optional `code-city.config.json` in the analyzed repo (or see `src/config.ts`) sets risk weights, thresholds, height scale and ignores.
-- Tests: `npx tsc --noEmit && npx vitest run` (analyzer, layout, risk, world, live updates, renderer smoke, live browser test).
+- Tests: `npx tsc --noEmit && npx vitest run` (analyzers per language and feature, layout, risk, world, live updates, time travel, export, accessibility and a live browser test).
 
 ## Metaphor legend
 
@@ -28,13 +28,15 @@ npx code-city export <repo> [--out=city.html]   # one self-contained HTML file (
 | functions | windows (lit windows ≈ functions) |
 | tests / scripts / audit | separate zones at reduced scale; excluded from product risk |
 | non-code files | flat "archive" lots (hidden by default) |
+| infra / schema files (compose, Dockerfile, CI, k8s, terraform, proto) | teal flat lots, always visible, labeled |
+| notable files (riskiest, most imported, first HTTP entry) | small name labels above their roofs |
 | import coupling | elevated roads with traffic particles (direction = import direction) |
 | third-party packages, runtime systems | bridges to the outer island (runtime systems are *inferred* from literal evidence) |
 | issues (complexity, broken imports) | dark / flickering windows, smoke, sparks |
 | risk | amber = watch, red + lean + sway + roof beacon = high. Amber and red are used **only** for risk |
 | live edit | cyan pulse = new/edited, red pulse + crumble = deleted |
 
-Interaction: click a building for the detail panel, `/` to search (fly-to), layers, filters, color modes (zone / owner / churn / language), minimap, top-10 riskiest with a tour, low-quality mode, a risk heat-map layer, and a file-level / service-level toggle (default: file-level when fewer than ~20 services are detected).
+Interaction: click a building for the detail panel, `/` to search (fly-to), layers, filters, color modes (zone / owner / churn / language / structure / hotspot / uncommitted changes), a guided tour (`U`), insight tabs (People, Structure, API, Deps, Infra, Env, Data, Docs, Secrets), minimap, top-10 riskiest with a tour, low-quality mode, a risk heat-map layer, and a file-level / service-level toggle (default: file-level when fewer than ~20 services are detected).
 
 ![detail](docs/img/detail-go_pra_engine_parse_py.png)
 ![heat](docs/img/heat-overview.png)
