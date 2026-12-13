@@ -172,12 +172,14 @@ export function initApi(ctx: UiCtx) {
   if (!api.length) { host.innerHTML = ""; return; }
   const routeMap = new Map<string, { e: (typeof api)[number]; locs: string[] }>(); // the same route in a ROUTES table and a handler table is one route
   for (const e of api.filter((x) => x.dir === "in" && (x.kind === "http" || x.kind === "ws"))) { const k = `${e.method} ${e.path} ${e.file}`; const r = routeMap.get(k) ?? { e, locs: [] }; r.locs.push(String(e.line)); routeMap.set(k, r); }
-  const inn = [...routeMap.values()].map((r) => ({ ...r.e, locs: r.locs })), cron = api.filter((e) => e.kind === "cron"), cli = api.filter((e) => e.kind === "cli");
+  const inn = [...routeMap.values()].map((r) => ({ ...r.e, locs: r.locs })), cron = api.filter((e) => e.kind === "cron"), rpc = api.filter((e) => e.kind === "rpc"), queues = api.filter((e) => e.kind === "queue"), cli = api.filter((e) => e.kind === "cli");
   const hosts = new Map<string, { n: number; inferred: boolean; file: string }>();
   for (const e of api.filter((x) => x.dir === "out" && x.host)) { const h = hosts.get(e.host!) ?? { n: 0, inferred: true, file: e.file }; h.n++; if (e.confidence === "detected") h.inferred = false; hosts.set(e.host!, h); }
   const row = (a: string, b: string, go: string) => `<div class="row" data-go="${esc(go)}"><span>${a}</span><i class="k">${esc(b)}</i></div>`;
   host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>API surface (${inn.length} routes in, ${hosts.size} hosts out, ${cli.length} CLI)</summary>
     <h3>Exposed routes (${inn.length})</h3>${inn.map((e) => row(`<b>${esc(e.method ?? "")}</b> ${esc(e.path)}`, `${e.file.split("/").pop()}:${e.locs.join(",")}${e.confidence === "inferred" ? " · inferred" : ""}`, e.file)).join("") || '<div class="k">none found by static patterns</div>'}
+    ${rpc.length ? `<h3>RPC / GraphQL (${rpc.length})</h3>${rpc.slice(0, 12).map((e) => row(`<b>${esc(e.method ?? "")}</b> ${esc(e.path)}`, `${e.file.split("/").pop()}:${e.line}`, e.file)).join("")}` : ""}
+    ${queues.length ? `<h3>Queues / topics (${queues.length}, inferred)</h3>${queues.slice(0, 12).map((e) => row(`<b>${e.dir === "in" ? "consumes" : "publishes"}</b> ${esc(e.path)}`, `${e.file.split("/").pop()}:${e.line}`, e.file)).join("")}` : ""}
     ${cron.length ? `<h3>Scheduled jobs (${cron.length})</h3>${cron.map((e) => row(esc(e.path.slice(0, 40)), `${e.file.split("/").pop()}:${e.line}`, e.file)).join("")}` : ""}
     <h3>Calls out (${hosts.size} hosts)</h3>${[...hosts].sort((a, b) => b[1].n - a[1].n).slice(0, 14).map(([h, v]) => row(esc(h), `${v.n}×${v.inferred ? " · inferred" : ""}`, v.file)).join("") || '<div class="k">none</div>'}
     <h3>CLI entry points (${cli.length})</h3><div class="k">${cli.map((e) => esc(e.path)).slice(0, 30).join(" · ")}</div>

@@ -1,3 +1,4 @@
 - c14: unreferenced function names (inferred) + god-file labels in Structure tab; recall-agent 7 dead names, 3 large files
 - c15: magenta roads for cross-district import cycles; white chips for undeclared third-party packages (unit-tested; no cross-district cycle exists in the two sample repos so not seen on screen)
 - c16: 'uncommitted changes' color mode from read-only git status (cyan modified, green new); live-updates with the watcher
+- c17: gRPC (.proto), GraphQL root fields, literal queue/topic publish/consume (inferred, needs a broker lib in the file)

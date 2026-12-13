@@ -5,10 +5,34 @@
  * Never executes anything; dynamic routes built at runtime are invisible by design (reported as not found, not guessed).
  */
 import { redact } from "./secrets.js";
-export type EndpointKind = "http" | "ws" | "cron" | "cli";
+export type EndpointKind = "http" | "ws" | "cron" | "cli" | "queue" | "rpc";
 export interface Endpoint {
   dir: "in" | "out"; kind: EndpointKind; method: string | null; path: string; host?: string;
   file: string; line: number; via: string; confidence: "detected" | "inferred"; text: string;
+}
+
+const BROKERISH = /kafka|rabbit|pika|amqp|redis|sqs|sns\b|nats|pubsub|google\.cloud|celery|bullmq|\bbull\b|zmq|mqtt|nsq/i;
+/** gRPC services (.proto) and GraphQL root fields (.graphql/.gql): exact, from the schema text. */
+function scanSchemaFiles(text: string, rel: string, push: (e: Omit<Endpoint, "file">) => void) {
+  const lines = text.split(/\r?\n/);
+  if (/\.proto$/.test(rel)) {
+    let svc = "";
+    lines.forEach((l, i) => {
+      let m: RegExpExecArray | null;
+      if ((m = /^\s*service\s+(\w+)\s*\{?/.exec(l))) svc = m[1];
+      else if (svc && (m = /^\s*rpc\s+(\w+)\s*\(/.exec(l))) push({ dir: "in", kind: "rpc", method: "gRPC", path: `${svc}/${m[1]}`, line: i + 1, via: "proto service", confidence: "detected", text: l.trim().slice(0, 100) });
+    });
+  } else {
+    let root = "", depth = 0;
+    lines.forEach((l, i) => {
+      const m = /^\s*(?:extend\s+)?type\s+(Query|Mutation|Subscription)\b[^{]*\{?/.exec(l);
+      if (m && depth === 0) { root = m[1]; depth = l.includes("}") ? 0 : 1; if (l.includes("{") && l.includes("}")) root = ""; return; }
+      if (!root) return;
+      if (/^\s*\}/.test(l)) { root = ""; depth = 0; return; }
+      const f = /^\s*(\w+)\s*[(:]/.exec(l);
+      if (f && !l.trim().startsWith("#")) push({ dir: "in", kind: "rpc", method: `GraphQL ${root}`, path: f[1], line: i + 1, via: "graphql schema", confidence: "detected", text: l.trim().slice(0, 100) });
+    });
+  }
 }
 
 const METHODS = "GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS";
@@ -20,6 +44,8 @@ export function scanApi(text: string, rel: string, lang: string | null): Endpoin
   const out: Endpoint[] = [];
   const serverish = SERVERISH.test(text);
   const push = (e: Omit<Endpoint, "file">) => { if (out.length < 400) out.push({ file: rel, ...e }); };
+  if (/\.(proto|graphql|gql)$/.test(rel)) { scanSchemaFiles(text, rel, push); return out; }
+  const brokerish = BROKERISH.test(text);
   const lines = text.split(/\r?\n/);
   const isPy = lang === "python", isJs = lang === "javascript" || lang === "typescript";
   if (isPy && /(^|\/)__main__\.py$/.test(rel)) push({ dir: "in", kind: "cli", method: "main", path: "python -m " + rel.replace(/\/__main__\.py$/, "").replace(/\//g, "."), line: 1, via: "__main__.py", confidence: "detected", text: "__main__.py" });
@@ -43,6 +69,14 @@ export function scanApi(text: string, rel: string, lang: string | null): Endpoin
     if (isJs && (m = /\bcron\.schedule\(\s*["'`]([^"'`]+)["'`]/.exec(l))) push({ dir: "in", kind: "cron", method: "job", path: m[1], line, via: "node-cron", confidence: "detected", text: t });
     if (lang === "go" && (m = /\.(?:HandleFunc|Handle)\(\s*"(\/[^"]*)"/.exec(l))) push({ dir: "in", kind: "http", method: "ANY", path: m[1], line, via: "net/http", confidence: "detected", text: t });
     if (lang === "go" && (m = /\b\w+\.(GET|POST|PUT|DELETE|PATCH)\(\s*"(\/[^"]*)"/.exec(l))) push({ dir: "in", kind: "http", method: m[1], path: m[2], line, via: "router call", confidence: "detected", text: t });
+    // ---- message queues / pub-sub (literal topic names only; needs a broker library in the file) ----
+    if (brokerish) {
+      let q: RegExpExecArray | null;
+      if ((q = /\.(?:publish|send|produce|basic_publish|send_message|sendToQueue|add)\(\s*(?:topic\s*=\s*|queue\s*=\s*|routing_key\s*=\s*|exchange\s*=\s*)?["'`]([\w.:/-]{2,80})["'`]/.exec(l)) || (q = /routing_key\s*=\s*["']([\w.:/-]{2,80})["']/.exec(l)))
+        push({ dir: "out", kind: "queue", method: "publish", path: q[1], line, via: "publish call", confidence: "inferred", text: t });
+      else if ((q = /\.(?:subscribe|consume|basic_consume|on_message|process|receive_messages)\(\s*\[?\s*(?:queue\s*=\s*|topic\s*=\s*)?["'`]([\w.:/-]{2,80})["'`]/.exec(l)) || (q = /@(?:Kafka|Rabbit|Sqs|Jms)Listener\([^)]*?(?:topics|queues|value|destination)\s*=\s*\{?\s*"([\w.:/-]{2,80})"/.exec(l)))
+        push({ dir: "in", kind: "queue", method: "subscribe", path: q[1], line, via: "subscribe/consume call", confidence: "inferred", text: t });
+    }
     // ---- outbound -----------------------------------------------------------------------
     for (const u of l.matchAll(/["'`](https?|wss?):\/\/([A-Za-z0-9._-]+)(?::\d+)?([^"'`\s]*)/g)) {
       const host = u[2].toLowerCase();

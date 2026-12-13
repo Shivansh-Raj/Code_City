@@ -43,3 +43,25 @@ describe("API surface", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("queues, gRPC and GraphQL", () => {
+  it("reads proto services, graphql root fields and literal topic names", async () => {
+    const { RepoAnalyzer } = await import("../src/analyzer/analyze.js");
+    const repo = makeRepo({
+      "api/server.py": "x = 1\n",
+      "api/svc.proto": 'syntax = "proto3";\nservice Billing {\n  rpc Charge (Req) returns (Res);\n  rpc Refund(Req) returns (Res);\n}\n',
+      "api/schema.graphql": "type Query {\n  user(id: ID!): User\n  users: [User]\n}\ntype User {\n  name: String\n}\n",
+      "app/bus.py": "import pika\nch.basic_publish(exchange='', routing_key='orders.new', body=b'x')\nch.basic_consume('orders.done', cb)\n",
+      "app/other.py": "x.publish('not-a-broker')\n",
+    });
+    try {
+      const a = new RepoAnalyzer(repo); a.refresh();
+      const api = a.build().meta.api!;
+      const has = (kind: string, path: string, dir?: string) => api.some((e) => e.kind === kind && e.path === path && (!dir || e.dir === dir));
+      expect(has("rpc", "Billing/Charge")).toBe(true); expect(has("rpc", "Billing/Refund")).toBe(true);
+      expect(has("rpc", "user")).toBe(true); expect(has("rpc", "users")).toBe(true); expect(has("rpc", "name")).toBe(false);
+      expect(has("queue", "orders.new", "out")).toBe(true); expect(has("queue", "orders.done", "in")).toBe(true);
+      expect(has("queue", "not-a-broker")).toBe(false);
+    } finally { rm(repo); }
+  });
+});

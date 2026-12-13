@@ -30,3 +30,5 @@ Cycle 14 (dead function names + very-large-file labels) DONE. Cycle 15 = cycle e
 Cycle 15 (cycle roads + undeclared-package chips) DONE. Cycle 16 = diff view between two commits / changed-since-last-commit overlay.
 
 Cycle 16 (uncommitted-changes color mode) DONE. Cycle 17 = queues/gRPC/GraphQL in API surface.
+
+Cycle 17 (queues, gRPC, GraphQL in API surface) DONE. Cycle 18 = label collision avoidance + horizon seam polish.

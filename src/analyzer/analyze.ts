@@ -155,6 +155,7 @@ export class RepoAnalyzer {
           p.loc = p.approx.loc; p.sloc = p.approx.sloc; p.markers = p.approx.markers;
         }
         if (!p.archive) { p.runtime = scanRuntime(readText()); p.api = scanApi(readText(), rel, lang); }
+        else if (/\.(proto|graphql|gql)$/.test(rel) && st.size <= 500_000) p.api = scanApi(readText(), rel, lang);
         if ((!p.archive || SECRET_SCAN_FILE.test(rel)) && st.size <= 1_000_000) p.secrets = scanSecrets(readText());
         if (!p.archive && lang && st.size <= 400_000) { p.windows = windowHashes(readText()); p.idents = countIdents(readText()); }
       } catch (e) { p.unparsable = `read failed: ${(e as Error).message}`; }
@@ -325,7 +326,7 @@ export class RepoAnalyzer {
   // ---- API surface: inbound routes/jobs/CLI, outbound hosts (product code only) -----------------
   const apiAll: Endpoint[] = [];
   for (const p of parsed) {
-    if (p.archive || nodes.get(p.rel)?.role !== "product" || !p.api) continue;
+    if ((p.archive && !/\.(proto|graphql|gql)$/.test(p.rel)) || nodes.get(p.rel)?.role !== "product" || !p.api) continue;
     for (const e of p.api) {
       apiAll.push(e);
       if (e.dir !== "out" || !e.host || RUNTIME_RULES.some((r) => r.re.test(e.host + e.path))) continue; // known systems already have a chip
