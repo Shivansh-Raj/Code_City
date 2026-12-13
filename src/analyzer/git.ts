@@ -10,7 +10,20 @@ export interface GitInfo { available: boolean; refTime: number; files: Map<strin
  * so results are deterministic and meaningful for repos that have not been touched recently. Renames are not followed
  * (history of a renamed file starts at the rename); this is a documented limitation.
  */
+const gitCache = new Map<string, { key: string; info: GitInfo }>();
+/** History only changes when HEAD moves, so live updates (file edits) reuse the parsed log instead of re-reading every commit. */
 export function readGit(root: string, windowDays: number, maxCommits = 20000): GitInfo {
+  let head = "";
+  try { head = execFileSync("git", [...SAFE_GIT, "-C", root, "rev-parse", "HEAD"], { stdio: ["ignore", "pipe", "ignore"], env: gitEnv() }).toString().trim(); } catch { /* no commits or not a repo */ }
+  const key = `${head}|${windowDays}|${maxCommits}`;
+  const hit = head ? gitCache.get(root) : undefined;
+  if (hit && hit.key === key) return hit.info;
+  const info = readGitUncached(root, windowDays, maxCommits);
+  if (head) gitCache.set(root, { key, info });
+  return info;
+}
+
+function readGitUncached(root: string, windowDays: number, maxCommits: number): GitInfo {
   let out: string;
   try {
     out = execFileSync("git", [...SAFE_GIT, "-C", root, "log", `-n${maxCommits}`, "--no-renames", "--format=COMMIT\x1f%aN\x1f%at\x1f%aE", "--numstat"], {

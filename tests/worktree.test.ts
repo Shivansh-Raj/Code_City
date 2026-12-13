@@ -51,3 +51,17 @@ describe("analyzed repo config cannot execute programs", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("git history cache", () => {
+  it("reuses the log while HEAD is unchanged and refreshes after a new commit", () => {
+    const repo = makeRepo({ "a.py": "x = 1\n" });
+    try {
+      git(repo, "init", "-q"); git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "one");
+      const a = new RepoAnalyzer(repo); a.refresh();
+      const churn = () => a.build().nodes.find((n) => n.id === "a.py")!.metrics.churnTotal;
+      expect(churn()).toBe(1); expect(churn()).toBe(1);
+      fs.writeFileSync(path.join(repo, "a.py"), "x = 2\n"); git(repo, "commit", "-q", "-am", "two"); a.refresh();
+      expect(churn()).toBe(2);
+    } finally { rm(repo); }
+  });
+});

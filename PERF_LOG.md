@@ -40,3 +40,6 @@ node_modules/three (1269 files, real JS): 15.0 s -> 6.7 s. Changes: skip minifie
 
 ## 2026-12-13 cycle 36 (20k files)
 Synthetic 20k files / 182k functions: analysis 23.6 s, 912 MB peak RSS, graph.json 78 MB. Found a real bug: client crashed (RangeError, Math.max(...200k nodes)) so the page never became ready; fixed with reduce (also in roads.ts and people.ts). After fix on real GPU: load-to-ready 3.9 s, 60 FPS, placeBuildings 143 ms, heap 290 MB.
+
+## cycle 47
+Live/incremental builds reuse the parsed git log while HEAD is unchanged (was a full `git log --numstat` per update).

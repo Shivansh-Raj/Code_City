@@ -31,3 +31,4 @@
 - c44: pathological-line probe of all scanners (no slowdown); wrote docs/FINAL_REPORT.md
 - c45: ] / [ step selection through the 50 riskiest product files (keyboard path to buildings), tested
 - c46: onboarding welcome card (first visit only, skipped for webdriver, remembered in localStorage)
+- c47: readGit cached per repo by HEAD sha; live edits no longer re-read the full history
