@@ -26,3 +26,4 @@
 - [x] queues/gRPC/GraphQL (cycle 17). Schema files only count when their zone has code (else zone role is aux)
 - [x] label collision avoidance (cycle 18). Horizon seam + weather/time-of-day deferred: cosmetic, low value vs accuracy features
 - [x] narrated guided tour (cycle 19)
+- [x] screen-reader + high-contrast (cycle 20). Not done: keyboard navigation of buildings themselves (search + tabs are the keyboard path)

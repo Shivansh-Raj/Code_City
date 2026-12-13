@@ -48,6 +48,12 @@ describe.skipIf(!hasDist)("accessibility, shortcuts, bookmarks", () => {
     await page.reload(); await page.waitForSelector("#loading", { state: "detached", timeout: 30000 });
     expect(await page.locator("#bms .bm").count()).toBe(1); // persisted in localStorage
     expect(await page.isChecked("#l-cb")).toBe(true);
+    // high contrast + screen-reader announcement
+    await page.keyboard.press("k"); expect(await page.evaluate(() => document.body.classList.contains("hc"))).toBe(true);
+    await page.evaluate(() => (window as any).__cityApi.select("pkg/m1/a1.py"));
+    expect((await page.textContent("#sr"))!.length).toBeGreaterThan(20);
+    expect(await page.getAttribute("#c", "role")).toBe("img");
+    await page.keyboard.press("k"); expect(await page.evaluate(() => document.body.classList.contains("hc"))).toBe(false);
     expect(errors).toEqual([]);
     await ctx.close();
   }, 90000);

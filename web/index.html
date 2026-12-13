@@ -62,19 +62,26 @@
   .frow{display:flex;justify-content:space-between;gap:8px;margin:3px 0;font-size:12px} .frow select{background:#0b1020;color:#e2e8f0;border:1px solid #26335a;border-radius:4px;max-width:150px}
   #tourcap button{background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 10px;cursor:pointer}
   #tourcap button:disabled{opacity:.35;cursor:default}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  :focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
+  body.hc .panel{background:#000;border-color:#fff;backdrop-filter:none}
+  body.hc,body.hc .k,body.hc i.k{color:#fff}
+  body.hc .row:hover{background:#1c2f66}
+  body.hc button{background:#000;color:#fff;border-color:#fff}
   #toasts{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:6;pointer-events:none}
   .toast{background:rgba(10,14,26,.88);border:1px solid #2a3a66;border-left:3px solid #5fd4ff;border-radius:8px;padding:6px 12px;font-size:12.5px;transition:opacity .6s}
   .toast.del{border-left-color:#ff4030} .toast.up{border-left-color:#ffb020} .toast.down{border-left-color:#5eead4}
   #live{font-size:11px;font-weight:400;margin-left:6px}
 </style></head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c" role="img" aria-label="3D night-city view of the repository. Text equivalents: search box, insight tabs, and the detail panel."></canvas>
+<div id="sr" class="sr" role="status" aria-live="polite"></div>
 <div id="loading"><div>CODE CITY</div><div class="bar"><i id="prog"></i></div><div id="loadmsg" style="opacity:.6">loading…</div></div>
 <div class="panel" id="hud"></div>
 <div class="panel" id="legend"></div>
 <div class="panel" id="tip"></div>
 <div id="toasts"></div>
-<div class="panel" id="tourcap" style="display:none;left:50%;transform:translateX(-50%);bottom:96px;width:min(520px,92vw);z-index:7;font-size:12.5px"></div>
+<div class="panel" id="tourcap" role="status" aria-live="polite" style="display:none;left:50%;transform:translateX(-50%);bottom:96px;width:min(520px,92vw);z-index:7;font-size:12.5px"></div>
 <div class="panel" id="tt" style="display:none;left:50%;transform:translateX(-50%);bottom:14px;width:min(560px,92vw);z-index:7">
   <div style="display:flex;align-items:center;gap:10px"><button id="ttplay" title="play the history">▶</button><input id="ttslider" type="range" min="0" max="1" value="1" step="1" disabled style="flex:1"><button id="ttnow">now</button></div>
   <div id="ttlabel" style="margin-top:6px;font-size:12px"></div></div>

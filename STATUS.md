@@ -36,3 +36,5 @@ Cycle 17 (queues, gRPC, GraphQL in API surface) DONE. Cycle 18 = label collision
 Cycle 18 (label collision avoidance) DONE. Cycle 19 = guided tour (narrated, from measured findings).
 
 Cycle 19 (guided tour) DONE. Cycle 20 = screen-reader/high-contrast accessibility pass.
+
+Cycle 20 (a11y: screen-reader live region, high-contrast mode K, focus rings, tab roles) DONE. Cycle 21 = author alias merging.

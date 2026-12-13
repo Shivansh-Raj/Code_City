@@ -323,7 +323,7 @@ function buildCity(graph: Graph, layout: Layout) {
   });
 
   // ---- preferences (persisted): color-blind-safe risk colors, reduced motion ---------------------------------
-  const prefs: { cb: boolean; calm: boolean } = { cb: false, calm: matchMedia("(prefers-reduced-motion: reduce)").matches };
+  const prefs: { cb: boolean; calm: boolean; hc: boolean } = { cb: false, hc: matchMedia("(prefers-contrast: more)").matches, calm: matchMedia("(prefers-reduced-motion: reduce)").matches };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem("cc:prefs") ?? "{}")); } catch { /* ignore corrupt prefs */ }
   const savePrefs = () => { try { localStorage.setItem("cc:prefs", JSON.stringify(prefs)); } catch { /* private mode */ } };
 
@@ -352,6 +352,7 @@ function buildCity(graph: Graph, layout: Layout) {
     go: (id) => { const r = resolve(id); if (r) flyTo(new THREE.Vector3(r.x, r.y, r.z), r.dist); ctx.select(id); },
     select: (id) => {
       selected = id; renderDetail(ctx, id);
+      $("sr").textContent = id ? $("detail").innerText.replace(/\s+/g, " ").slice(0, 420) : "selection cleared";
       const r = id ? resolve(id) : null;
       if (!r) { selLines.visible = false; return; }
       const { x, z, w, d } = r.rect, h = r.h || 0.4, y0 = 0.1, pts: number[] = [];
@@ -405,7 +406,7 @@ function buildCity(graph: Graph, layout: Layout) {
     <button id="shot" title="save the current view as a PNG" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">📷 save PNG</button>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
-      ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false], ["l-cb", "color-blind-safe risk colors", false], ["l-calm", "reduced motion", false]]
+      ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false], ["l-cb", "color-blind-safe risk colors", false], ["l-hc", "high-contrast interface (K)", false], ["l-calm", "reduced motion", false]]
       .map(([id, t, on]) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${t}</label>`).join("")}</details>`;
   const renderStats = () => {
     const nHigh = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk && n.risk.level !== "healthy" && n.risk.level !== "watch").length;
@@ -430,11 +431,12 @@ function buildCity(graph: Graph, layout: Layout) {
     arch: (v: boolean) => { archiveVisible = v; const a = districtGroup.getObjectByName("archive"); if (a) a.visible = v; },
     cx: (v: boolean) => { heightMode = v ? "complexity" : "sloc"; for (const s of slots) if (s.id !== null) s.curH = heightOf(s.e); placeBuildings(); rebuildFx(); rebuildGates(); },
     cb: (v: boolean) => { prefs.cb = v; savePrefs(); setColorBlindSafe(v); placeBuildings(); rebuildFx(); },
+    hc: (v: boolean) => { prefs.hc = v; savePrefs(); document.body.classList.toggle("hc", v); },
     calm: (v: boolean) => { prefs.calm = v; savePrefs(); bU.uSway.value = v ? 0 : 1; motes.visible = !v; },
     low: (v: boolean) => { bloomOn = !v; bU.uSway.value = v ? 0 : 1; motes.visible = !v; renderer.setPixelRatio(v ? 1 : Math.min(devicePixelRatio, 2)); resize(); },
   };
   on("l-roads", api.roads); on("l-tests", api.tests); on("l-aux", api.aux); on("l-bridges", api.bridges); on("l-std", api.std); on("l-island", api.island);
-  on("l-cb", api.cb); on("l-calm", api.calm); on("l-damage", api.damage); on("l-gates", api.gates); on("l-heat", api.heat); on("l-arch", api.arch); on("l-cx", api.cx); on("l-low", api.low);
+  on("l-cb", api.cb); on("l-hc", api.hc); on("l-calm", api.calm); on("l-damage", api.damage); on("l-gates", api.gates); on("l-heat", api.heat); on("l-arch", api.arch); on("l-cx", api.cx); on("l-low", api.low);
 
   const svc = m.services.map((s, i) => `<div><i style="background:${SERVICE_HUES[i % SERVICE_HUES.length]}"></i>${s}</div>`).join("");
   $("legend").innerHTML = `<details open><summary>Legend</summary><b>Product subsystems</b>${svc}<b style="display:block;margin-top:6px">Other zones</b>`
@@ -452,6 +454,7 @@ function buildCity(graph: Graph, layout: Layout) {
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
 
+  $<HTMLInputElement>("l-hc").checked = prefs.hc; document.body.classList.toggle("hc", prefs.hc);
   $<HTMLInputElement>("l-cb").checked = prefs.cb; $<HTMLInputElement>("l-calm").checked = prefs.calm;
   setColorBlindSafe(prefs.cb); if (prefs.cb) { placeBuildings(); rebuildFx(); }
   if (prefs.calm) { bU.uSway.value = 0; motes.visible = false; }
@@ -474,7 +477,7 @@ function buildCity(graph: Graph, layout: Layout) {
 
   // ---- keyboard shortcuts + help ----------------------------------------------------------------------------
   const help = document.createElement("div"); help.id = "help"; help.className = "panel"; help.style.display = "none";
-  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>U</b> guided tour · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
+  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>K</b> high contrast · <b>U</b> guided tour · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
   document.body.appendChild(help); help.onclick = () => (help.style.display = "none");
   const home = { p: camera.position.clone(), t: controls.target.clone() };
   const modes: ColorMode[] = ["zone", "owner", "churn", "language", "structure", "hotspot", "changed"];
@@ -495,6 +498,7 @@ function buildCity(graph: Graph, layout: Layout) {
     else if (k === "m") toggleBox("l-calm");
     else if (k === "t") document.getElementById("ttbtn")?.click();
     else if (k === "u") ctx.guide();
+    else if (k === "k") { const c = $<HTMLInputElement>("l-hc"); c.checked = !c.checked; c.dispatchEvent(new Event("change")); }
     else if (k === "c") { modeIdx = (modeIdx + 1) % modes.length; ctx.setColorMode(modes[modeIdx]); const sel = document.getElementById("f-color") as HTMLSelectElement | null; if (sel) sel.value = modes[modeIdx]; toast(`color: ${modes[modeIdx]}`); }
   });
   setTimeout(() => { if (!localStorage.getItem("cc:hint")) { toast("press <b>?</b> for keyboard shortcuts"); try { localStorage.setItem("cc:hint", "1"); } catch { /* ignore */ } } }, 2500);
@@ -511,7 +515,7 @@ function buildCity(graph: Graph, layout: Layout) {
     ];
     const present = defs.filter(([id]) => $(id).innerHTML.trim() !== "");
     if (!present.some(([id]) => id === activeTab)) activeTab = "";
-    $("tabs").innerHTML = present.map(([id, label, n, danger]) => `<button data-tab="${id}" class="${id === activeTab ? "on" : ""}${danger && n ? " danger" : ""}">${label}${n ? ` <b>${n}</b>` : ""}</button>`).join("");
+    $("tabs").setAttribute("role", "tablist"); $("tabs").innerHTML = present.map(([id, label, n, danger]) => `<button role="tab" aria-selected="${id === activeTab}" data-tab="${id}" class="${id === activeTab ? "on" : ""}${danger && n ? " danger" : ""}">${label}${n ? ` <b>${n}</b>` : ""}</button>`).join("");
     $("tabs").querySelectorAll<HTMLElement>("button").forEach((b) => (b.onclick = () => { activeTab = activeTab === b.dataset.tab ? "" : b.dataset.tab!; renderTabs(); }));
     for (const [id] of defs) { const pane = $(id); pane.style.display = id === activeTab ? "block" : "none"; const d = pane.querySelector("details"); if (d) d.open = true; }
   };
