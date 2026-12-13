@@ -15,7 +15,7 @@ npx code-city export <repo> [--out=city.html]   # one self-contained HTML file (
 
 - A bare name is searched in the current dir, `target/`, the parent dir, `~/Projects`, `~/Code` and `~`.
 - `owner/name` or a GitHub URL is cloned into `target/` (full history, hooks disabled, then made read-only). It is never pushed anywhere.
-- The analyzed repo is **read-only input**. Its code is only *parsed* (Python `ast.parse` in an isolated, scrubbed-env process); it is never imported or executed.
+- The analyzed repo is **read-only input**. Its code is only *parsed* (Python `ast.parse` in an isolated, scrubbed-env process); it is never imported or executed. Git calls carry `-c` overrides so a hostile repo's own `.git/config` (fsmonitor, pager, external diff) cannot run programs.
 - Optional `code-city.config.json` in the analyzed repo (or see `src/config.ts`) sets risk weights, thresholds, height scale and ignores.
 - Tests: `npx tsc --noEmit && npx vitest run` (analyzers per language and feature, layout, risk, world, live updates, time travel, export, accessibility and a live browser test).
 

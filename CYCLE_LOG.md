@@ -26,3 +26,4 @@
 - c39: edge cases (empty dir, docs-only, corrupt/symlink-loop py): analyzer fine; client shader failed to compile with 0 buildings (no instanceColor) - fixed, plus 'Nothing to draw yet' panel and a browser test
 - c40: self security review: hover tooltip, toasts, bookmarks, HUD title and git author were injected unescaped (a file named <img onerror=...> in an analyzed repo would run script); all escaped now, browser regression test added
 - c41: local server rejects non-loopback Host, cross-origin POST and cross-origin WS upgrades (a web page in the same browser could otherwise stream repo changes); tests/security.test.ts
+- c42: HARD-RULE audit: plain `git status` runs core.fsmonitor from the analyzed repo's config (proved with a marker script). All git calls now use src/gitsafe.ts overrides + scrubbed env; regression test

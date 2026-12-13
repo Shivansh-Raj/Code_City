@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { SAFE_GIT, gitEnv } from "../gitsafe.js";
 import type { Graph } from "../types.js";
 
 export interface FileGit { commits: number; recent: number; authors: Map<string, number>; last: number; added: number; deleted: number }
@@ -12,8 +13,8 @@ export interface GitInfo { available: boolean; refTime: number; files: Map<strin
 export function readGit(root: string, windowDays: number, maxCommits = 20000): GitInfo {
   let out: string;
   try {
-    out = execFileSync("git", ["-C", root, "log", `-n${maxCommits}`, "--no-renames", "--format=COMMIT\x1f%aN\x1f%at\x1f%aE", "--numstat"], {
-      maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"],
+    out = execFileSync("git", [...SAFE_GIT, "-C", root, "log", `-n${maxCommits}`, "--no-renames", "--format=COMMIT\x1f%aN\x1f%at\x1f%aE", "--numstat"], {
+      maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"], env: gitEnv(),
     }).toString("utf8");
   } catch (e) {
     return { available: false, refTime: 0, files: new Map(), commitCount: 0, reason: "not a git repository or git unavailable" };
@@ -79,7 +80,7 @@ export function applyGit(graph: Graph, info: GitInfo): void {
 export function readWorktree(root: string): Map<string, "modified" | "new" | "deleted"> | null {
   let out: string;
   try {
-    out = execFileSync("git", ["--no-optional-locks", "-C", root, "status", "--porcelain=v1", "-z", "-uall"], { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).toString("utf8");
+    out = execFileSync("git", [...SAFE_GIT, "--no-optional-locks", "-C", root, "status", "--porcelain=v1", "-z", "-uall"], { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"], env: gitEnv() }).toString("utf8");
   } catch { return null; }
   const res = new Map<string, "modified" | "new" | "deleted">();
   const parts = out.split("\0");

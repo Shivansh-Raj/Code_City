@@ -35,3 +35,19 @@ describe("author aliases", () => {
     expect(cs.map((c) => c.author)).toEqual(["Ana Diaz", "Ana Diaz", "Ana Diaz", "Bo", "Bo", "Cy"]);
   });
 });
+
+describe("analyzed repo config cannot execute programs", () => {
+  it("does not run core.fsmonitor or hooks named in the repo's own .git/config", () => {
+    const repo = makeRepo({ "a.py": "x = 1\n" });
+    try {
+      git(repo, "init", "-q"); git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "init");
+      const marker = path.join(repo, "PWNED");
+      const script = path.join(repo, "evil.sh"); fs.writeFileSync(script, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o755 });
+      fs.appendFileSync(path.join(repo, ".git/config"), `[core]\n\tfsmonitor = ${script}\n\tpager = ${script}\n`);
+      fs.writeFileSync(path.join(repo, "a.py"), "x = 2\n"); // dirty so status does real work
+      const a = new RepoAnalyzer(repo); a.refresh(); const g = a.build();
+      expect(g.meta.worktree?.modified).toBe(1); // git still worked
+      expect(fs.existsSync(marker)).toBe(false);
+    } finally { rm(repo); }
+  });
+});

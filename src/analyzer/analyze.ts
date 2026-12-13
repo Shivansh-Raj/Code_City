@@ -9,6 +9,7 @@ import { applyGit, applyWorktree, readGit, readWorktree } from "./git.js";
 import { applyRisk } from "../risk.js";
 import { RUNTIME_RULES, scanRuntime, type RuntimeHit } from "./runtime.js";
 import { redact, scanSecrets, SECRET_SCAN_FILE, type SecretHit } from "./secrets.js";
+import { SAFE_GIT, gitEnv } from "../gitsafe.js";
 import { computeStructure, windowHashes } from "./structure.js";
 import { analyzePeople } from "./people.js";
 import { scanInfra } from "./infra.js";
@@ -34,7 +35,7 @@ const topOf = (p: string) => (p.includes("/") ? p.split("/")[0] : "(root)");
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
 
 function git(root: string, args: string[]): string | null {
-  try { return execFileSync("git", ["-C", root, ...args], { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return null; }
+  try { return execFileSync("git", [...SAFE_GIT, "-C", root, ...args], { stdio: ["ignore", "pipe", "ignore"], env: gitEnv() }).toString().trim(); } catch { return null; }
 }
 
 /** Decide each top-level directory's role. Product = largest non-test, non-aux code dirs. */

@@ -34,3 +34,6 @@ Every repo-controlled string (paths, names, git authors, commit subjects) must p
 
 ## Cycle 41: why Origin/Host checks on a localhost server
 WebSockets ignore CORS, so any open website could connect to ws://127.0.0.1:port/live and read repo diffs; DNS rebinding could read /api/graph. Both are now refused.
+
+## Cycle 42: git is also 'executing repo code'
+git honors core.fsmonitor/core.pager/diff.external from the repo's own config. Every git invocation now passes -c overrides (command line beats repo config) and drops GIT_EXTERNAL_DIFF/GIT_PAGER/GIT_SSH_COMMAND/GIT_ASKPASS. The final report should mention this hardening.

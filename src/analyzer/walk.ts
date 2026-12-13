@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { SAFE_GIT } from "../gitsafe.js";
 
 /** Convert a glob (`**`, `*`, `?`) to a RegExp over `/`-separated relative paths. */
 export function globToRegExp(glob: string): RegExp {
@@ -36,7 +37,7 @@ export function listFiles(root: string, ignoreGlobs: string[]): WalkResult {
   let usedGit = false;
   if (fs.existsSync(path.join(root, ".git"))) {
     try {
-      const out = execFileSync("git", ["-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      const out = execFileSync("git", [...SAFE_GIT, "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
         maxBuffer: 256 * 1024 * 1024,
       }).toString("utf8");
       files = out.split("\0").filter(Boolean);

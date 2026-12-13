@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { SAFE_GIT, gitEnv } from "./gitsafe.js";
 import { RepoAnalyzer } from "./analyzer/analyze.js";
 import type { Config } from "./config.js";
 import type { Graph } from "./types.js";
@@ -19,7 +20,7 @@ export interface Frame { sha: string; at: number; author: string; subject: strin
 export interface Timeline { frames: Frame[]; steps: { fwd: LiveUpdate; back: LiveUpdate }[]; took: { ms: number } }
 
 const git = (cwd: string, args: string[], maxBuffer = 64 * 1024 * 1024) =>
-  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-C", cwd, ...args], { maxBuffer, stdio: ["ignore", "pipe", "ignore"] }).toString("utf8");
+  execFileSync("git", [...SAFE_GIT, "-C", cwd, ...args], { maxBuffer, stdio: ["ignore", "pipe", "ignore"], env: gitEnv() }).toString("utf8");
 
 export function sampleCommits(root: string, n: number): Omit<Frame, "files">[] {
   const out = git(root, ["log", "--first-parent", "--reverse", "--format=%H\x1f%at\x1f%an\x1f%s"]).trim();
@@ -51,7 +52,7 @@ export async function buildTimeline(opts: {
   if (!path.resolve(clone).startsWith(path.resolve(opts.cacheDir))) throw new Error("unsafe clone path");
   fs.rmSync(clone, { recursive: true, force: true });
   fs.mkdirSync(opts.cacheDir, { recursive: true });
-  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "clone", "--quiet", "--local", "--no-hardlinks", "--template=", opts.root, clone], { stdio: "ignore" });
+  execFileSync("git", [...SAFE_GIT, "clone", "--quiet", "--local", "--no-hardlinks", "--template=", opts.root, clone], { stdio: "ignore" });
   const analyzer = new RepoAnalyzer(clone, { config: opts.cfg, log: () => {} });
   const graphs: Graph[] = [];
   for (let i = 0; i < picks.length; i++) {
