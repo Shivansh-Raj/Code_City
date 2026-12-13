@@ -83,7 +83,6 @@ export function classifyZones(slocByTop: Map<string, number>, cfg: Config, withM
   const candidates: [string, number][] = [];
   for (const [top, sloc] of slocByTop) {
     if (cfg.zoneRoles[top]) roles.set(top, cfg.zoneRoles[top]);
-    else if (top === "(root)") roles.set(top, "aux");
     else if (TEST_DIR_RE.test(top)) roles.set(top, "tests");
     else if (cfg.auxNames.includes(top.toLowerCase())) roles.set(top, "aux");
     else candidates.push([top, sloc]);

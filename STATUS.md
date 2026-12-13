@@ -94,3 +94,5 @@ Cycle 46 (first-visit welcome card) DONE. Cycle 47 = open.
 Cycle 47 (git log cached by HEAD for live updates) DONE. Cycle 48 = open.
 
 Cycle 48 (lighting moods night/dusk/dawn on N; data colors untouched) DONE. Cycle 49 = open.
+
+Cycle 49 (flat repos: root-level code can be product) DONE. Cycle 50 = open.

@@ -134,3 +134,11 @@ describe("symlinks", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("flat repositories", () => {
+  it("treats root-level code as product when it dominates, and as aux when it is a small helper", () => {
+    expect(classifyZones(new Map([["(root)", 5000]]), DEFAULT_CONFIG).get("(root)")).toBe("product");
+    expect(classifyZones(new Map([["(root)", 100], ["pkg", 5000]]), DEFAULT_CONFIG).get("(root)")).toBe("aux");
+    expect(classifyZones(new Map([["(root)", 0], ["pkg", 5000]]), DEFAULT_CONFIG).get("(root)")).toBe("aux");
+  });
+});

@@ -37,3 +37,6 @@ WebSockets ignore CORS, so any open website could connect to ws://127.0.0.1:port
 
 ## Cycle 42: git is also 'executing repo code'
 git honors core.fsmonitor/core.pager/diff.external from the repo's own config. Every git invocation now passes -c overrides (command line beats repo config) and drops GIT_EXTERNAL_DIFF/GIT_PAGER/GIT_SSH_COMMAND/GIT_ASKPASS. The final report should mention this hardening.
+
+## Cycle 49: root zone
+(root) used to be always aux. Flat packages (single dir of modules) then had no product code. Now (root) competes like any zone; helper scripts at the root of a big repo still fall below the 25% bar.
