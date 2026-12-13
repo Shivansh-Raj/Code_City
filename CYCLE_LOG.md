@@ -7,3 +7,4 @@
 - c20: accessibility: #sr live region announces selection, canvas role=img, high-contrast mode (K / prefers-contrast), focus-visible rings, tablist roles
 - c21: author alias merging (mailmap-aware %aN, shared email, case/space variants); emails never stored
 - c22: self-refactor of analyze.ts build(): structure + rollups extracted; all tests unchanged and green
+- c23: license counts + copyleft family grouping in Deps tab (src/licenses.ts); only lockfile license text is used

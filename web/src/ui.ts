@@ -1,3 +1,4 @@
+import { summarizeLicenses } from "../../src/licenses";
 import { summarizeNode } from "../../src/summary";
 import type { Graph, GraphNode, Issue } from "../../src/types";
 import type { Layout } from "../../src/layout/layout";
@@ -194,6 +195,7 @@ export function initDeps(ctx: UiCtx) {
   const d = ctx.graph.meta.deps;
   const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
   if (!d || (!d.declared.length && !d.undeclared.length)) { host.innerHTML = ""; return; }
+  const lic = summarizeLicenses(d.declared);
   const direct = d.declared.filter((x) => x.direct), unused = direct.filter((x) => x.usage === "not-seen" && x.scope !== "dev");
   const target = (name: string, files: string[]) => ctx.nodeById.has(`ext:thirdparty:${name}`) ? `ext:thirdparty:${name}` : files[0] ?? "";
   const row = (label: string, note: string, go: string) => `<div class="row" ${go ? `data-go="${esc(go)}"` : ""}><span>${esc(label)}</span><i class="k">${esc(note)}</i></div>`;
@@ -203,6 +205,7 @@ export function initDeps(ctx: UiCtx) {
     <div class="k">static check: may be a plugin or tool that is run, not imported</div>
     <h3>Imported, not declared (${d.undeclared.length})</h3>${d.undeclared.slice(0, 12).map((x) => row(x.name, `${x.files.length} file(s) · ${x.zones.join(",")}`, target(x.name, x.files))).join("") || '<div class="k">none</div>'}
     <div class="k">no manifest entry or lock entry matches this import name</div>
+    ${lic.counts.length ? `<h3>Licenses (${d.declared.length - lic.unknown} of ${d.declared.length} known)</h3><div class="k">${lic.counts.slice(0, 8).map(([l, n]) => `${esc(l)} ${n}`).join(" · ")}</div>${lic.copyleft.length ? `<div class="k">copyleft family, check obligations: ${[...new Set(lic.copyleft.map((c) => c.license))].map((l) => { const n = lic.copyleft.filter((c) => c.license === l).map((c) => c.name); return `${esc(l)} ×${n.length} (${esc(n.slice(0, 2).join(", "))}${n.length > 2 ? ", …" : ""})`; }).join("; ")}</div>` : ""}<div class="k">only lockfiles carry license text; nothing is looked up online</div>` : ""}
     ${d.notes.map((n) => `<div class="k">${esc(n)}</div>`).join("")}</details>`;
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }

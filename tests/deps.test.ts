@@ -42,3 +42,12 @@ describe("dependency manifests", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("license summary", () => {
+  it("counts licenses and lists copyleft families", async () => {
+    const { summarizeLicenses } = await import("../src/licenses.js");
+    const r = summarizeLicenses([{ name: "a", license: "MIT" }, { name: "b", license: "MIT" }, { name: "c", license: "GPL-3.0" }, { name: "d" }, { name: "e", license: "LGPL-2.1-only" }]);
+    expect(r.counts[0]).toEqual(["MIT", 2]); expect(r.unknown).toBe(1);
+    expect(r.copyleft.map((c) => c.name)).toEqual(["c", "e"]);
+  });
+});

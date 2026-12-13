@@ -29,3 +29,4 @@
 - [x] screen-reader + high-contrast (cycle 20). Not done: keyboard navigation of buildings themselves (search + tabs are the keyboard path)
 - [x] author alias merging (cycle 21)
 - [~] refactor god functions: analyze.build 120->96, main.ts buildCity untouched (cycle 22)
+- [x] license summary (cycle 23). Outdated/vulnerable: impossible offline; not faked

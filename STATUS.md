@@ -42,3 +42,5 @@ Cycle 20 (a11y: screen-reader live region, high-contrast mode K, focus rings, ta
 Cycle 21 (author alias merging) DONE. Cycle 22 = refactor Code City's own god functions (build(), buildCity) behind tests.
 
 Cycle 22 (refactor: computeStructure + rollupMetrics extracted from build(); complexity 120 -> 96) DONE. Cycle 23 = unused declared deps in the city + license summary view.
+
+Cycle 23 (license summary in Deps tab, lockfile-only) DONE. Cycle 24 = Python license/version info from requirements pins? (no: offline) -> instead service-level live updates or diff between two commits.
