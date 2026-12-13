@@ -40,3 +40,5 @@ Cycle 19 (guided tour) DONE. Cycle 20 = screen-reader/high-contrast accessibilit
 Cycle 20 (a11y: screen-reader live region, high-contrast mode K, focus rings, tab roles) DONE. Cycle 21 = author alias merging.
 
 Cycle 21 (author alias merging) DONE. Cycle 22 = refactor Code City's own god functions (build(), buildCity) behind tests.
+
+Cycle 22 (refactor: computeStructure + rollupMetrics extracted from build(); complexity 120 -> 96) DONE. Cycle 23 = unused declared deps in the city + license summary view.

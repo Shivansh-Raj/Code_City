@@ -9,12 +9,12 @@ import { applyGit, applyWorktree, readGit, readWorktree } from "./git.js";
 import { applyRisk } from "../risk.js";
 import { RUNTIME_RULES, scanRuntime, type RuntimeHit } from "./runtime.js";
 import { redact, scanSecrets, SECRET_SCAN_FILE, type SecretHit } from "./secrets.js";
-import { findCycles, findDuplicates, windowHashes, type QualityReport } from "./structure.js";
+import { computeStructure, windowHashes } from "./structure.js";
 import { analyzePeople } from "./people.js";
 import { scanInfra } from "./infra.js";
 import { scanEnv } from "./env.js";
 import { scanData } from "./sql.js";
-import { countIdents, findDeadFunctions, findGods } from "./dead.js";
+import { countIdents } from "./dead.js";
 import { scanApi, type Endpoint } from "./api.js";
 import { analyzeTree, treeSitterReady } from "./treesitter.js";
 import { buildImportCtx, resolveImport } from "./imports.js";
@@ -37,6 +37,28 @@ function git(root: string, args: string[]): string | null {
 }
 
 /** Decide each top-level directory's role. Product = largest non-test, non-aux code dirs. */
+/** Directory and repo rollups of file metrics (files, bytes, loc, sloc, functions, markers, max complexity). */
+function rollupMetrics(nodes: Map<string, GraphNode>): void {
+  // ---- rollups: dirs and repo ----------------------------------------------------------
+  const rollup = (n: GraphNode, f: GraphNode) => {
+    const a = n.metrics, b = f.metrics;
+    a.files = (a.files ?? 0) + 1;
+    a.bytes = (a.bytes ?? 0) + (b.bytes ?? 0);
+    if (f.archive) { a.archiveFiles = ((a.archiveFiles as number) ?? 0) + 1; return; }
+    a.codeFiles = ((a.codeFiles as number) ?? 0) + 1;
+    a.loc = (a.loc ?? 0) + (b.loc ?? 0); a.sloc = (a.sloc ?? 0) + (b.sloc ?? 0);
+    a.functions = (a.functions ?? 0) + (b.functions ?? 0); a.markers = (a.markers ?? 0) + (b.markers ?? 0);
+    a.complexity = Math.max(a.complexity ?? 0, b.complexity ?? 0);
+  };
+  for (const n of nodes.values()) if (n.kind === "dir" || n.kind === "repo") n.metrics = {};
+  for (const f of nodes.values()) {
+    if (f.kind !== "file") continue;
+    let d: string | null = f.parent;
+    while (d) { rollup(nodes.get(d)!, f); d = nodes.get(d)!.parent; }
+    rollup(nodes.get(".")!, f);
+  }
+}
+
 export function classifyZones(slocByTop: Map<string, number>, cfg: Config): Map<string, ZoneRole> {
   const roles = new Map<string, ZoneRole>();
   const candidates: [string, number][] = [];
@@ -337,57 +359,9 @@ export class RepoAnalyzer {
   }
   apiAll.sort((a, b) => a.dir.localeCompare(b.dir) || a.file.localeCompare(b.file) || a.line - b.line);
 
-  // ---- fan-in / fan-out ----------------------------------------------------------------
-  const fanIn = new Map<string, Set<string>>(), fanOut = new Map<string, Set<string>>(), ext = new Map<string, Set<string>>();
-  for (const e of edges.values()) {
-    if (e.kind === "import") {
-      (fanOut.get(e.from) ?? fanOut.set(e.from, new Set()).get(e.from)!).add(e.to);
-      (fanIn.get(e.to) ?? fanIn.set(e.to, new Set()).get(e.to)!).add(e.from);
-    } else if (nodes.get(e.to)?.kind === "external") (ext.get(e.from) ?? ext.set(e.from, new Set()).get(e.from)!).add(e.to);
-  }
-  for (const n of nodes.values()) if (n.kind === "file" && !n.archive) {
-    n.metrics.fanIn = fanIn.get(n.id)?.size ?? 0; n.metrics.fanOut = fanOut.get(n.id)?.size ?? 0; n.metrics.extFanOut = ext.get(n.id)?.size ?? 0;
-  }
+  const qualityReport = computeStructure(nodes, edges, parsed, apiAll);
 
-  // ---- structural quality: cycles, unreferenced files, hubs, duplicates (product code) ---------------------------
-  const productFiles = [...nodes.values()].filter((n) => n.kind === "file" && !n.archive && n.role === "product");
-  const productIds = new Set(productFiles.map((n) => n.id));
-  const cycles = findCycles(productFiles.map((n) => n.id), [...edges.values()].filter((e) => e.kind === "import" && productIds.has(e.from) && productIds.has(e.to)).map((e) => [e.from, e.to]));
-  cycles.forEach((c, i) => c.forEach((id) => { nodes.get(id)!.metrics.cycle = i + 1; }));
-  const entryFiles = new Set(apiAll.filter((e) => e.dir === "in" && e.kind === "cli").map((e) => e.file));
-  const orphans = productFiles.filter((n) => (n.metrics.fanIn ?? 0) === 0 && !/(^|\/)(__init__|__main__|conftest|setup|manage|wsgi|asgi)\.py$|(^|\/)index\.(ts|js|tsx|jsx|mjs)$/.test(n.id) && !entryFiles.has(n.id) && (n.metrics.sloc ?? 0) > 0).map((n) => n.id);
-  orphans.forEach((id) => { nodes.get(id)!.metrics.orphan = 1; });
-  const hubs = productFiles.map((n) => ({ id: n.id, fanIn: n.metrics.fanIn ?? 0, fanOut: n.metrics.fanOut ?? 0 })).filter((h) => h.fanIn + h.fanOut >= 12).sort((a, b) => b.fanIn + b.fanOut - (a.fanIn + a.fanOut) || a.id.localeCompare(b.id)).slice(0, 25);
-  const wins = new Map<string, { h: number; line: number }[]>();
-  for (const p of parsed) if (p.windows && productIds.has(p.rel)) wins.set(p.rel, p.windows);
-  const dups = findDuplicates(wins);
-  const dupLines = new Map<string, number>();
-  for (const d of dups) { dupLines.set(d.a, (dupLines.get(d.a) ?? 0) + d.lines); dupLines.set(d.b, (dupLines.get(d.b) ?? 0) + d.lines); }
-  for (const [id, n] of dupLines) { const f = nodes.get(id)!; f.metrics.dupLines = Math.min(n, f.metrics.sloc ?? n); }
-  const dead = findDeadFunctions([...nodes.values()].filter((n) => n.kind === "function" && n.role === "product"), parsed, apiAll);
-  for (const d of dead) { nodes.get(d.id)!.metrics.dead = 1; const f = nodes.get(d.file)!; f.metrics.deadFns = (f.metrics.deadFns ?? 0) + 1; }
-  const gods = findGods(productFiles);
-  gods.forEach((g) => { nodes.get(g.id)!.metrics.god = 1; });
-  const qualityReport: QualityReport = { cycles, orphans, hubs, dups, dead: dead.slice(0, 300), gods, notes: ["orphan = no static importer found; entry points, scripts and plugins loaded dynamically also look like this", `duplicates = runs of >= 2 overlapping ${6}-line windows (whitespace-insensitive)`] };
-
-  // ---- rollups: dirs and repo ----------------------------------------------------------
-  const rollup = (n: GraphNode, f: GraphNode) => {
-    const a = n.metrics, b = f.metrics;
-    a.files = (a.files ?? 0) + 1;
-    a.bytes = (a.bytes ?? 0) + (b.bytes ?? 0);
-    if (f.archive) { a.archiveFiles = ((a.archiveFiles as number) ?? 0) + 1; return; }
-    a.codeFiles = ((a.codeFiles as number) ?? 0) + 1;
-    a.loc = (a.loc ?? 0) + (b.loc ?? 0); a.sloc = (a.sloc ?? 0) + (b.sloc ?? 0);
-    a.functions = (a.functions ?? 0) + (b.functions ?? 0); a.markers = (a.markers ?? 0) + (b.markers ?? 0);
-    a.complexity = Math.max(a.complexity ?? 0, b.complexity ?? 0);
-  };
-  for (const n of nodes.values()) if (n.kind === "dir" || n.kind === "repo") n.metrics = {};
-  for (const f of nodes.values()) {
-    if (f.kind !== "file") continue;
-    let d: string | null = f.parent;
-    while (d) { rollup(nodes.get(d)!, f); d = nodes.get(d)!.parent; }
-    rollup(nodes.get(".")!, f);
-  }
+  rollupMetrics(nodes);
 
   // ---- meta ----------------------------------------------------------------------------
   const languages: Record<string, number> = {};

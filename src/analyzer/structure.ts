@@ -1,3 +1,6 @@
+import type { GraphEdge, GraphNode } from "../types.js";
+import type { Endpoint } from "./api.js";
+import { findDeadFunctions, findGods } from "./dead.js";
 /** Structural quality: import cycles (Tarjan SCC), unreferenced files, hubs and duplicated blocks. Pure functions over analyzer output. */
 export interface DupPair { a: string; b: string; aLine: number; bLine: number; lines: number }
 export interface QualityReport { cycles: string[][]; orphans: string[]; hubs: { id: string; fanIn: number; fanOut: number }[]; dups: DupPair[]; dead?: { id: string; name: string; file: string; line: number }[]; gods?: { id: string; reasons: string[] }[]; notes: string[] }
@@ -70,4 +73,40 @@ export function findDuplicates(perFile: Map<string, { h: number; line: number }[
   }
   return [...pairs.values()].filter((p) => p.n >= minWindows).map((p) => ({ a: p.a, b: p.b, aLine: p.aLine, bLine: p.bLine, lines: p.n + WINDOW - 1 }))
     .sort((p, q) => q.lines - p.lines || p.a.localeCompare(q.a)).slice(0, cap);
+}
+
+/** Fan-in/out, then cycles, orphans, hubs, duplicates, dead names and large files over the assembled graph (mutates node metrics). */
+export function computeStructure(nodes: Map<string, GraphNode>, edges: Map<string, GraphEdge>, parsed: { rel: string; windows?: { h: number; line: number }[]; idents?: Record<string, number> }[], apiAll: Endpoint[]): QualityReport {
+  // ---- fan-in / fan-out ----------------------------------------------------------------
+  const fanIn = new Map<string, Set<string>>(), fanOut = new Map<string, Set<string>>(), ext = new Map<string, Set<string>>();
+  for (const e of edges.values()) {
+    if (e.kind === "import") {
+      (fanOut.get(e.from) ?? fanOut.set(e.from, new Set()).get(e.from)!).add(e.to);
+      (fanIn.get(e.to) ?? fanIn.set(e.to, new Set()).get(e.to)!).add(e.from);
+    } else if (nodes.get(e.to)?.kind === "external") (ext.get(e.from) ?? ext.set(e.from, new Set()).get(e.from)!).add(e.to);
+  }
+  for (const n of nodes.values()) if (n.kind === "file" && !n.archive) {
+    n.metrics.fanIn = fanIn.get(n.id)?.size ?? 0; n.metrics.fanOut = fanOut.get(n.id)?.size ?? 0; n.metrics.extFanOut = ext.get(n.id)?.size ?? 0;
+  }
+
+  // ---- structural quality: cycles, unreferenced files, hubs, duplicates (product code) ---------------------------
+  const productFiles = [...nodes.values()].filter((n) => n.kind === "file" && !n.archive && n.role === "product");
+  const productIds = new Set(productFiles.map((n) => n.id));
+  const cycles = findCycles(productFiles.map((n) => n.id), [...edges.values()].filter((e) => e.kind === "import" && productIds.has(e.from) && productIds.has(e.to)).map((e) => [e.from, e.to]));
+  cycles.forEach((c, i) => c.forEach((id) => { nodes.get(id)!.metrics.cycle = i + 1; }));
+  const entryFiles = new Set(apiAll.filter((e) => e.dir === "in" && e.kind === "cli").map((e) => e.file));
+  const orphans = productFiles.filter((n) => (n.metrics.fanIn ?? 0) === 0 && !/(^|\/)(__init__|__main__|conftest|setup|manage|wsgi|asgi)\.py$|(^|\/)index\.(ts|js|tsx|jsx|mjs)$/.test(n.id) && !entryFiles.has(n.id) && (n.metrics.sloc ?? 0) > 0).map((n) => n.id);
+  orphans.forEach((id) => { nodes.get(id)!.metrics.orphan = 1; });
+  const hubs = productFiles.map((n) => ({ id: n.id, fanIn: n.metrics.fanIn ?? 0, fanOut: n.metrics.fanOut ?? 0 })).filter((h) => h.fanIn + h.fanOut >= 12).sort((a, b) => b.fanIn + b.fanOut - (a.fanIn + a.fanOut) || a.id.localeCompare(b.id)).slice(0, 25);
+  const wins = new Map<string, { h: number; line: number }[]>();
+  for (const p of parsed) if (p.windows && productIds.has(p.rel)) wins.set(p.rel, p.windows);
+  const dups = findDuplicates(wins);
+  const dupLines = new Map<string, number>();
+  for (const d of dups) { dupLines.set(d.a, (dupLines.get(d.a) ?? 0) + d.lines); dupLines.set(d.b, (dupLines.get(d.b) ?? 0) + d.lines); }
+  for (const [id, n] of dupLines) { const f = nodes.get(id)!; f.metrics.dupLines = Math.min(n, f.metrics.sloc ?? n); }
+  const dead = findDeadFunctions([...nodes.values()].filter((n) => n.kind === "function" && n.role === "product"), parsed, apiAll);
+  for (const d of dead) { nodes.get(d.id)!.metrics.dead = 1; const f = nodes.get(d.file)!; f.metrics.deadFns = (f.metrics.deadFns ?? 0) + 1; }
+  const gods = findGods(productFiles);
+  gods.forEach((g) => { nodes.get(g.id)!.metrics.god = 1; });
+  return { cycles, orphans, hubs, dups, dead: dead.slice(0, 300), gods, notes: ["orphan = no static importer found; entry points, scripts and plugins loaded dynamically also look like this", `duplicates = runs of >= 2 overlapping ${6}-line windows (whitespace-insensitive)`] };
 }
