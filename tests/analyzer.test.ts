@@ -166,5 +166,6 @@ describe("flat repo root tests", () => {
     expect(role("pkg/tests/test_core.py")).toBe("tests");
     expect(role("pkg/util_test.py")).toBe("tests");
     expect(role("pkg/core.py")).toBe("product");
+    expect(g.meta.services).not.toContain("pkg/tests");
   });
 });

@@ -40,3 +40,4 @@
 - c53: audits + perf recheck clean.
 - c54: report refresh.
 - c55: nested tests -> tests role (supersedes c52 root-only rule).
+- c56: detectServices ignores test files.

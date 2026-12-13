@@ -99,6 +99,7 @@ export function classifyZones(slocByTop: Map<string, number>, cfg: Config, withM
 export function detectServices(
   codeFiles: string[], roles: Map<string, ZoneRole>, cfg: Config,
 ): { services: string[]; } {
+  codeFiles = codeFiles.filter((f) => !isTestFile(f)); // a tests/ dir is never a product subsystem
   const set = new Set<string>();
   const productTops = [...roles].filter(([, r]) => r === "product").map(([t]) => t).sort();
   const codeDirsUnder = (prefix: string) => {

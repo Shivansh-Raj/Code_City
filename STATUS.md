@@ -108,3 +108,5 @@ Cycle 53 (audit of stdlib email/unittest/importlib/concurrent + vite: sane zones
 Cycle 54 (FINAL_REPORT updated for cycles 49-53) DONE. Cycle 55 = open.
 
 Cycle 55 (REAL BUG: tests/ dirs and test_*/*_test files nested in product packages were counted as product, inflating risk and the untested list; now role=tests via isTestFile; test added; 99 green) DONE. Cycle 56 = open.
+
+Cycle 56 (tests/ dirs are no longer listed as product subsystems; visual check of nested-tests fixture: tests sit as a reduced-scale sub-district; 99 green) DONE. Cycle 57 = open.
