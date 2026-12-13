@@ -265,7 +265,7 @@ export function initSearch(ctx: UiCtx) {
   const m = ctx.graph.meta, has = (id: string) => ctx.nodeById.has(id);
   const seenRoute = new Set<string>();
   for (const e of m.api ?? []) {
-    const label = e.dir === "in" ? (e.kind === "cli" ? e.path : `${e.method ?? ""} ${e.path}`.trim()) : e.host!;
+    const label = e.dir === "in" ? (e.kind === "cli" ? e.path : `${e.method ?? ""} ${e.path}`.trim()) : e.host ?? `${e.kind} ${e.path}`.trim(); // outbound queue/publish calls have no host
     const k = `${e.dir}|${label}|${e.file}`; if (seenRoute.has(k) || (e.kind === "cron" && e.dir === "in")) continue; seenRoute.add(k);
     items.push({ id: e.file, label, sub: `${e.dir === "in" ? (e.kind === "cli" ? "cli command" : "route") : "calls out"} · ${e.file.split("/").pop()}:${e.line}`, key: label.toLowerCase() });
   }
