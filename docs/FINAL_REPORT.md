@@ -27,3 +27,5 @@ Languages: Python (stdlib `ast`), JS/TS/TSX, Go, Java, Rust, C/C++, C#, Ruby, PH
 - Empty repo failed shader compilation; fixed with an explanatory panel.
 - Small multi-service dirs were demoted to "aux" and lost API/cycle detection; fixed via manifest rule.
 - Long canvas labels were clipped; labels now shrink to fit and scale with city size.
+- Flat packages (code directly in the repo root, e.g. CPython `asyncio`) were classed aux and lost cycles, hubs and risk; root code now competes like any zone, and root-level `test_*`/`*_test`/`*.spec.*` files are tests.
+- The HUD "roads" count is inter-district only; a single-district repo shows 0 even though file imports exist (the edges are in the graph).
