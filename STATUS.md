@@ -154,3 +154,5 @@ Cycle 76 (A8: timeline commit markers: one tick per sampled commit, height = fil
 Cycle 77 (C: blast radius. src/blast.ts (importers BFS, cycle safe, product/tests split), detail-panel section with counts + 'highlight on map' spotlight of everything that depends on the file; static imports only, labelled; 2 tests; screenshot c77) DONE. Cycle 78 = dead-code/orphan ghosting.
 
 Cycle 78 (C: ghost mode layer: product files nothing imports or holding never-referenced names fade to ghosts (darker, fewer lit windows), the rest brighten slightly; screenshot c78) DONE. Cycle 79 = diff of two commits.
+
+Cycle 79 (C: compare two points in history: pick any sampled commit, see net files added/changed/removed between it and the point on screen (composed from the recorded diffs), 'highlight changes' lights those files; scripts/cmpshot.mjs; screenshot c79; limitation: sampled commits only, file level) DONE. Cycle 80 = FPS/quality indicator with auto-degrade.

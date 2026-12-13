@@ -63,3 +63,4 @@
 - c76: timeline ticks.
 - c77: blast radius.
 - c78: ghost mode.
+- c79: commit compare.

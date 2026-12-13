@@ -118,7 +118,8 @@
 <div class="panel" id="tt" style="display:none;left:50%;transform:translateX(-50%);bottom:14px;width:min(560px,92vw);z-index:7">
   <div style="display:flex;align-items:center;gap:10px"><button id="ttplay" title="play the history">▶</button><input id="ttslider" type="range" min="0" max="1" value="1" step="1" disabled style="flex:1"><button id="ttnow">now</button></div>
   <div id="ttticks" title="one tick per sampled commit; height = files changed by that commit; click to jump"></div>
-  <div id="ttlabel" style="margin-top:6px;font-size:12px"></div></div>
+  <div id="ttlabel" style="margin-top:6px;font-size:12px"></div>
+  <div id="ttcmprow" style="margin-top:6px;font-size:12px;display:none">compare this point with <select id="ttcmp"></select> <button id="ttcmpbtn" class="mini">highlight changes</button><div id="ttdiff" class="k" style="margin-top:3px"></div></div></div>
 <div class="panel" id="searchbox"><input id="search" placeholder="search file, function, directory…  ( / )" autocomplete="off"><div id="results"></div></div>
 <div class="panel" id="detail"></div>
 <div class="panel" id="top10"></div>

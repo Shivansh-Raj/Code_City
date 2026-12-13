@@ -686,22 +686,35 @@ function buildCity(graph: Graph, layout: Layout) {
     let idx = 0, run = 0, playTimer: ReturnType<typeof setInterval> | null = null;
     const bar = $("tt"), label = $("ttlabel"), slider = $<HTMLInputElement>("ttslider"), playBtn = $("ttplay");
     // net file changes between this sample and the present: replay the forward diffs (a file added then removed cancels out)
-    const sinceNow = (i: number) => {
+    const netDiff = (i: number, j: number) => {
       const added = new Set<string>(), removed = new Set<string>(), changed = new Set<string>();
-      for (let k = i; k < tl!.steps.length; k++) {
+      for (let k = i; k < Math.min(j, tl!.steps.length); k++) {
         const f = tl!.steps[k].fwd.files;
         for (const x of f.added) { if (removed.has(x)) { removed.delete(x); changed.add(x); } else added.add(x); }
         for (const x of f.removed) { if (added.has(x)) added.delete(x); else { removed.add(x); changed.delete(x); } }
         for (const x of f.changed) if (!added.has(x)) changed.add(x);
       }
-      return { added: added.size, removed: removed.size, changed: changed.size };
+      return { added, removed, changed };
     };
+    const sinceNow = (i: number) => { const d = netDiff(i, tl!.steps.length); return { added: d.added.size, removed: d.removed.size, changed: d.changed.size }; };
     const show = (i: number) => {
       const f = tl!.frames[i], d = i < tl!.frames.length - 1 ? sinceNow(i) : null;
       label.innerHTML = `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${escH(f.author)} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>${d ? `<br><span class="k">vs now: ${d.added} files added since, ${d.changed} changed, ${d.removed} removed</span>` : ""}`;
-      slider.value = String(i);
+      slider.value = String(i); if (cmp.value !== "") showCmp();
       ticks.querySelectorAll<HTMLElement>("i").forEach((t, k) => { t.classList.toggle("on", k === i); t.classList.toggle("past", k < i); });
     };
+    // compare two points in history: net file changes between the chosen sample and the one on screen (composed from the recorded diffs)
+    const cmp = $<HTMLSelectElement>("ttcmp"), diffEl = $("ttdiff");
+    let cmpSet: Set<string> | null = null;
+    const showCmp = () => {
+      const k = cmp.value === "" ? -1 : +cmp.value; cmpSet = null;
+      if (k < 0 || k === idx) { diffEl.textContent = ""; if (!tracer.state.total && blastFor === null) { tracerSpot = null; applySpot(); } return; }
+      const a = Math.min(k, idx), b = Math.max(k, idx), d = netDiff(a, b), fr = tl!.frames;
+      cmpSet = new Set([...d.added, ...d.changed]);
+      diffEl.innerHTML = `${new Date(fr[a].at * 1000).toISOString().slice(0, 10)} → ${new Date(fr[b].at * 1000).toISOString().slice(0, 10)}: <b>${d.added.size}</b> files added, <b>${d.changed.size}</b> changed, <b>${d.removed.size}</b> removed (file level; from the sampled commits' diffs)`;
+    };
+    cmp.onchange = showCmp;
+    $("ttcmpbtn").onclick = () => { if (!cmpSet || !cmpSet.size) return; tracerSpot = cmpSet; applySpot(); toast(`${cmpSet.size} files added or changed in that range are lit; the rest is dimmed`); };
     // commit markers: one tick per sampled commit, as tall as the number of files that commit changed (from the real diffs)
     const ticks = $("ttticks");
     const drawTicks = () => {
@@ -734,6 +747,8 @@ function buildCity(graph: Graph, layout: Layout) {
         }
         tl = await fetch("/api/timeline").then((r) => r.json());
         slider.max = String(tl!.frames.length - 1); drawTicks();
+        cmp.innerHTML = `<option value="">choose a commit…</option>` + tl!.frames.map((f, k) => `<option value="${k}">${new Date(f.at * 1000).toISOString().slice(0, 10)} · ${escH(f.subject.slice(0, 34))}</option>`).join("");
+        $("ttcmprow").style.display = "block";
       }
       idx = tl!.frames.length - 1; show(idx); slider.disabled = false;
     };
