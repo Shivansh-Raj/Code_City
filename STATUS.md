@@ -66,3 +66,5 @@ Cycle 32 (label sizes scale with city span; three.js city reviewed) DONE. Cycle 
 Cycle 33 (secret false positives on real libs: CONSTANT_CASE/snake_case/urn values) DONE. Cycle 34 = open.
 
 Cycle 34 (infrastructure lots: teal, always visible, labelled) DONE. Cycle 35 = open.
+
+Cycle 35 (compose services jump to their build directory) DONE. Cycle 36 = open.

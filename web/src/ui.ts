@@ -1,3 +1,4 @@
+import { composeTarget } from "../../src/infraTarget";
 import { summarizeLicenses } from "../../src/licenses";
 import { summarizeNode } from "../../src/summary";
 import type { Graph, GraphNode, Issue } from "../../src/types";
@@ -140,7 +141,7 @@ export function initInfra(ctx: UiCtx) {
   const groups = new Map<string, typeof items>();
   for (const i of items) (groups.get(i.kind) ?? groups.set(i.kind, []).get(i.kind)!).push(i);
   const label: Record<string, string> = { dockerfile: "Dockerfiles", compose: "Compose services", ci: "CI", k8s: "Kubernetes", make: "Make targets", terraform: "Terraform" };
-  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Infrastructure (${items.length})</summary>${[...groups].map(([k, list]) => `<h3>${label[k] ?? k} (${list.length})</h3>${list.slice(0, 20).map((i) => `<div class="row" data-go="${esc(i.file)}"><span>${esc(i.name)}</span><i class="k">${esc(i.file.split("/").pop()!)}:${i.line}${i.detail.length ? " · " + esc(i.detail.join(", ").slice(0, 60)) : ""}</i></div>`).join("")}`).join("")}</details>`;
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Infrastructure (${items.length})</summary>${[...groups].map(([k, list]) => `<h3>${label[k] ?? k} (${list.length})</h3>${list.slice(0, 20).map((i) => `<div class="row" data-go="${esc(composeTarget(i, ctx.nodeById))}"><span>${esc(i.name)}</span><i class="k">${esc(i.file.split("/").pop()!)}:${i.line}${i.detail.length ? " · " + esc(i.detail.join(", ").slice(0, 60)) : ""}</i></div>`).join("")}`).join("")}</details>`;
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }
 
