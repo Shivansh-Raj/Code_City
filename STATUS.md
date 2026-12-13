@@ -142,3 +142,5 @@ Cycle 70 (A2: roads and bridges are faint in the overview (0.4x opacity, half-st
 Cycle 71 (stability: commit 2278f97 went in with 3 browser tests red under parallel load (my chained commit did not gate on the result). Cause: too many software-GL browsers at once + a duplicate test port. Fix: vitest.config maxWorkers 3, unique port for smoke; 108 green twice in a row) DONE. Cycle 72 = A4 side panel redesign.
 
 Cycle 72 (A4 side panel: padded fixed-width HUD, stat grid (buildings/districts/high-risk/roads/imports/bridges), 2-column toolbar, one scrollable tab bar placed under the toolbar, collapsible Layers/Filters below, HUD height follows the free space above the top-10/minimap stack so nothing overlaps; screenshots c72; 108 green) DONE. Cycle 73 = A7 minimap viewport rectangle + click-to-fly.
+
+Cycle 73 (A7: minimap shows the camera's ground footprint as a polygon, re-bakes when the colour mode changes so it matches the city, pointer cursor + click-to-fly; A3 label LOD was done in earlier cycles (span-scaled district/landmark labels, screen-space collision avoidance, far fade)) DONE. Cycle 74 = A1 colour variety.

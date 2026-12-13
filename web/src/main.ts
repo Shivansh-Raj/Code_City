@@ -419,7 +419,7 @@ function buildCity(graph: Graph, layout: Layout) {
       selLines.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); selLines.visible = true;
     },
     setFilter: (f) => { filter = f; placeBuildings(); rebuildFx(); },
-    setColorMode: (m) => { colorMode = m; placeBuildings(); rebuildFx(); drawMap(); },
+    setColorMode: (m) => { colorMode = m; placeBuildings(); rebuildFx(); drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45)); drawMap(); }, // the minimap re-bakes so it always matches the city colours
     guide: () => {
       const stops = buildTour(graph); const cap = $("tourcap");
       if (!stops.length) { cap.style.display = "none"; return; }
@@ -518,7 +518,15 @@ function buildCity(graph: Graph, layout: Layout) {
   for (const id of ["trace", "people", "quality", "api", "deps", "infra", "env", "data", "docs", "secrets"]) { const dp = document.createElement("div"); dp.id = id; dp.className = "pane"; panes.appendChild(dp); }
   initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initEnv(ctx); initData(ctx); initDocs(ctx); initQuality(ctx); initPeople(ctx); initTrace(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
-  const drawMap = () => drawMapState(camera.position, controls.target);
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), rc = new THREE.Raycaster();
+  /** Ground footprint of the camera view (four screen corners cast onto y = 0; rays above the horizon are cut off at 2 spans). */
+  const viewFootprint = () => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+    rc.setFromCamera(new THREE.Vector2(sx, sy), camera);
+    const hit = rc.ray.intersectPlane(groundPlane, new THREE.Vector3());
+    const far = hit && hit.distanceTo(camera.position) < span * 4 ? hit : camera.position.clone().add(new THREE.Vector3(rc.ray.direction.x, 0, rc.ray.direction.z).normalize().multiplyScalar(span * 2));
+    return { x: far.x, z: far.z };
+  });
+  const drawMap = () => drawMapState(camera.position, controls.target, viewFootprint());
 
   setMood(prefs.mood);
   $<HTMLInputElement>("l-hc").checked = prefs.hc; document.body.classList.toggle("hc", prefs.hc);

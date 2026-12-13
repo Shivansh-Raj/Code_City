@@ -309,9 +309,14 @@ export function initMinimap(ctx: UiCtx, colorOf: (n: GraphNode) => string, moveT
   }
   b.fillStyle = "rgba(160,140,255,.5)";
   for (const i of ctx.layout.world.islands) b.fillRect(X(i.rect.x), Z(i.rect.z), i.rect.w * sc, i.rect.d * sc);
+  cv.style.cursor = "pointer"; cv.title = "click to fly there";
   cv.onclick = (e) => { const r = cv.getBoundingClientRect(); moveTo(W.x + ((e.clientX - r.left) * (cv.width / r.width)) / sc, W.z + ((e.clientY - r.top) * (cv.height / r.height)) / sc); };
-  return (cam: { x: number; z: number }, target: { x: number; z: number }) => {
+  return (cam: { x: number; z: number }, target: { x: number; z: number }, view?: { x: number; z: number }[]) => {
     c.clearRect(0, 0, cv.width, cv.height); c.drawImage(base, 0, 0);
+    if (view?.length) { // viewport: what the camera currently sees
+      c.beginPath(); view.forEach((p, i) => (i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z)))); c.closePath();
+      c.fillStyle = "rgba(255,255,255,.10)"; c.fill(); c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 1.2; c.stroke();
+    }
     c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(cam.x), Z(cam.z)); c.lineTo(X(target.x), Z(target.z)); c.stroke();
     c.fillStyle = "#fff"; c.beginPath(); c.arc(X(target.x), Z(target.z), 3, 0, 7); c.fill();
   };
