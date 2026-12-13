@@ -28,3 +28,6 @@ A top-level dir with a package manifest/Dockerfile within 2 levels stays product
 
 ## Cycle 31: dead-name scope
 For non-Python languages, exported functions and class members are never reported as unreferenced (public API of a library has callers outside the repo). Python still reports methods since tests/scripts in-repo usually call them.
+
+## Cycle 40: analyzed repos are untrusted input for the UI too
+Every repo-controlled string (paths, names, git authors, commit subjects) must pass escH/esc before innerHTML. Server already binds 127.0.0.1 only.

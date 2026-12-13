@@ -421,7 +421,7 @@ function buildCity(graph: Graph, layout: Layout) {
 
   // ---- HUD, layers, legend ---------------------------------------------------------------------
   const m = graph.meta;
-  $("hud").innerHTML = `<h1>${m.repo.toUpperCase()} <span id="live" title="live update stream"></span></h1><div class="sub" id="hudstats"></div>
+  $("hud").innerHTML = `<h1>${escH(m.repo.toUpperCase())} <span id="live" title="live update stream"></span></h1><div class="sub" id="hudstats"></div>
     <button id="viewtoggle" style="margin:4px 0 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer"></button>
     <button id="ttbtn" title="scrub through the repo's git history" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">⏱ time travel</button>
     <button id="guide" title="step through the notable findings of this repo" style="margin:0 0 6px 0;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">🧭 guided tour</button>
@@ -488,7 +488,7 @@ function buildCity(graph: Graph, layout: Layout) {
   const bmHost = document.createElement("div"); bmHost.id = "bms"; $("hud").insertBefore(bmHost, $("hud").querySelector("details"));
   const flyToView = (b: BM) => { anim = { t0: performance.now(), dur: prefs.calm ? 1 : 900, p0: camera.position.clone(), p1: new THREE.Vector3(...b.p), s0: controls.target.clone(), s1: new THREE.Vector3(...b.t) }; };
   const renderBms = () => {
-    bmHost.innerHTML = `<button id="bm-add" title="save the current camera view (B)">★ save view</button>` + bms.map((b, i) => `<span class="bm"><a href="#" data-bm="${i}" title="go to view ${i + 1}">${i + 1}. ${b.name}</a><u data-del="${i}" title="delete">×</u></span>`).join("");
+    bmHost.innerHTML = `<button id="bm-add" title="save the current camera view (B)">★ save view</button>` + bms.map((b, i) => `<span class="bm"><a href="#" data-bm="${i}" title="go to view ${i + 1}">${i + 1}. ${escH(b.name)}</a><u data-del="${i}" title="delete">×</u></span>`).join("");
     $("bm-add").onclick = addBm;
     bmHost.querySelectorAll<HTMLElement>("[data-bm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); flyToView(bms[+a.dataset.bm!]); }));
     bmHost.querySelectorAll<HTMLElement>("[data-del]").forEach((u) => (u.onclick = () => { bms.splice(+u.dataset.del!, 1); saveBms(); renderBms(); }));
@@ -577,7 +577,7 @@ function buildCity(graph: Graph, layout: Layout) {
     drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
     if (selected && !nodeById.has(selected)) ctx.select(null); else if (selected) renderDetail(ctx, selected);
     for (const n of quiet ? [] : u.notes.slice(0, 4)) {
-      const name = n.id.split("/").slice(-2).join("/");
+      const name = escH(n.id.split("/").slice(-2).join("/"));
       if (n.what === "added") toast(`＋ <b>${name}</b> added`, "add");
       else if (n.what === "removed") toast(`✖ <b>${name}</b> deleted`, "del");
       else if (n.what === "risk") toast(`${(n.delta ?? 0) >= 0 ? "▲" : "▼"} <b>${name}</b> risk ${n.from?.toFixed(1)} → ${n.to?.toFixed(1)} (${n.level})`, (n.delta ?? 0) >= 0 ? "up" : "down");
@@ -614,7 +614,7 @@ function buildCity(graph: Graph, layout: Layout) {
     };
     const show = (i: number) => {
       const f = tl!.frames[i], d = i < tl!.frames.length - 1 ? sinceNow(i) : null;
-      label.innerHTML = `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${f.author} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>${d ? `<br><span class="k">vs now: ${d.added} files added since, ${d.changed} changed, ${d.removed} removed</span>` : ""}`;
+      label.innerHTML = `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${escH(f.author)} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>${d ? `<br><span class="k">vs now: ${d.added} files added since, ${d.changed} changed, ${d.removed} removed</span>` : ""}`;
       slider.value = String(i);
     };
     const goto = async (target: number) => {
@@ -706,10 +706,13 @@ function buildCity(graph: Graph, layout: Layout) {
   return { stats: layout.stats };
 }
 
+/** Everything repo-controlled (paths, names, authors) is untrusted text: escape before it goes into innerHTML. */
+const escH = (x: unknown) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
 function tipHtml(n: GraphNode, issueScore: Map<string, number>): string {
   const m = n.metrics, r = n.risk;
   const why = r ? r.factors.slice(0, 3).map((f) => `${f.name} ${f.contribution.toFixed(0)}`).join(" · ") : "";
-  return `<b>${n.path}</b><br><span class="k">${n.lang ?? ""} · ${n.role} zone${n.quality === "approximate" ? " · approximate" : ""}</span><br>
+  return `<b>${escH(n.path)}</b><br><span class="k">${escH(n.lang ?? "")} · ${n.role} zone${n.quality === "approximate" ? " · approximate" : ""}</span><br>
     SLOC <b>${m.sloc ?? "?"}</b> · functions <b>${m.functions ?? 0}</b> · max complexity <b>${m.complexity ?? "?"}</b><br>
     imports <b>${m.fanOut ?? 0}</b> · imported by <b>${m.fanIn ?? 0}</b> · commits <b>${m.churnTotal ?? "?"}</b><br>
     ${r ? `risk <b>${r.score}</b> (${r.level})<br><span class="k">${why}</span><br>` : ""}${issueScore.get(n.id) ? `<span class="k">issues severity sum ${issueScore.get(n.id)}</span>` : ""}`;
@@ -719,7 +722,7 @@ function chipHtml(graph: Graph, layout: Layout, id: string): string {
   const e = layout.world.external[id];
   const users = graph.edges.filter((x) => x.to === id);
   const inferred = users.some((u) => u.confidence === "inferred");
-  return `<b>${e.name}</b><br><span class="k">${e.group}${inferred ? " · inferred from literals/imports" : ""}</span><br>used by <b>${users.length}</b> files<br><span class="k">${users.slice(0, 3).map((u) => u.from).join("<br>")}${users.length > 3 ? "<br>…" : ""}</span>`;
+  return `<b>${escH(e.name)}</b><br><span class="k">${e.group}${inferred ? " · inferred from literals/imports" : ""}</span><br>used by <b>${users.length}</b> files<br><span class="k">${users.slice(0, 3).map((u) => escH(u.from)).join("<br>")}${users.length > 3 ? "<br>…" : ""}</span>`;
 }
 
 main().catch((e) => { $("loadmsg").textContent = `failed: ${e}`; console.error(e); });

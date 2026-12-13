@@ -64,4 +64,23 @@ describe.skipIf(!hasDist)("live updates in the browser", () => {
     expect(errors).toEqual([]);
     await page.close();
   }, 90000);
+
+  it("repo-controlled names never become markup (toasts, tooltips, detail)", async () => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(url);
+    await page.waitForSelector("#loading", { state: "detached", timeout: 30000 });
+    await page.waitForFunction(() => document.getElementById("live")?.textContent?.includes("live"));
+    const evil = "<img src=x onerror=window.__pwn=1>.py";
+    fs.writeFileSync(path.join(repo, "pkg/m4", evil), "def g():\n    return 1\n".repeat(20));
+    await page.waitForFunction((id) => (window as any).__cityApi.slot(id), "pkg/m4/" + evil, { timeout: 20000 });
+    await page.evaluate((id) => (window as any).__cityApi.select(id), "pkg/m4/" + evil);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as any).__pwn)).toBeUndefined();
+    expect(await page.locator(".toast img, #detail img, #tip img").count()).toBe(0);
+    expect(await page.locator(".toast").first().textContent()).toContain("<img");
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 90000);
 });
