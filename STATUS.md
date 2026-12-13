@@ -106,3 +106,5 @@ Cycle 52 (root-level test_*/*_test/*.spec files in flat repos get role=tests; te
 Cycle 53 (audit of stdlib email/unittest/importlib/concurrent + vite: sane zones, no false secrets; perf recheck 60 FPS) DONE. Cycle 54 = open.
 
 Cycle 54 (FINAL_REPORT updated for cycles 49-53) DONE. Cycle 55 = open.
+
+Cycle 55 (REAL BUG: tests/ dirs and test_*/*_test files nested in product packages were counted as product, inflating risk and the untested list; now role=tests via isTestFile; test added; 99 green) DONE. Cycle 56 = open.

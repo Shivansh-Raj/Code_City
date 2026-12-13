@@ -154,4 +154,17 @@ describe("flat repo root tests", () => {
     expect(role("test_core.py")).toBe("tests");
     expect(role("core.py")).toBe("product");
   });
+
+  it("marks tests nested inside product packages as tests", () => {
+    const g = analyzeRepo(repo({
+      "pkg/__init__.py": "",
+      "pkg/core.py": "def f():\n    return 1\n".repeat(40),
+      "pkg/tests/test_core.py": "from pkg.core import f\n\ndef test_f():\n    assert f()\n",
+      "pkg/util_test.py": "def test_u():\n    pass\n",
+    }));
+    const role = (id: string) => g.nodes.find((n) => n.id === id)!.role;
+    expect(role("pkg/tests/test_core.py")).toBe("tests");
+    expect(role("pkg/util_test.py")).toBe("tests");
+    expect(role("pkg/core.py")).toBe("product");
+  });
 });

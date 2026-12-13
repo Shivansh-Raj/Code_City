@@ -25,6 +25,8 @@ import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.
 
 export const ANALYZER_VERSION = "0.1.0";
 const ROOT_TEST_RE = /(^|\/)(test_[^/]*\.py|[^/]*_test\.(py|go)|[^/]*\.(test|spec)\.[jt]sx?|conftest\.py)$/;
+/** A test file inside product code: under a tests/ directory, or named like one. */
+export const isTestFile = (rel: string): boolean => ROOT_TEST_RE.test(rel) || rel.split("/").slice(0, -1).some((seg) => TEST_DIR_RE.test(seg));
 const TEST_DIR_RE = /^(tests?|__tests__|specs?|e2e)$/i;
 
 export interface AnalyzeOptions {
@@ -257,7 +259,8 @@ export class RepoAnalyzer {
     const d = dirOf(p.rel);
     if (d !== ".") ensureDir(d);
     const top = topOf(p.rel);
-    const role = top === "(root)" && ROOT_TEST_RE.test(p.rel) ? "tests" : roles.get(top) ?? "aux"; // root-level test files in flat repos
+    const zoneRole = roles.get(top) ?? "aux";
+    const role = zoneRole === "product" && isTestFile(p.rel) ? "tests" : zoneRole; // nested tests/ dirs and test_* files inside product code
     const m: Metrics = { bytes: p.bytes, files: 1 };
     if (!p.archive && p.loc !== undefined) { m.loc = p.loc; m.sloc = p.sloc; m.markers = p.markers.length; }
     nodes.set(p.rel, {
