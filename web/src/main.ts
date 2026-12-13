@@ -700,7 +700,7 @@ function buildCity(graph: Graph, layout: Layout) {
     const sinceNow = (i: number) => { const d = netDiff(i, tl!.steps.length); return { added: d.added.size, removed: d.removed.size, changed: d.changed.size }; };
     const show = (i: number) => {
       const f = tl!.frames[i], d = i < tl!.frames.length - 1 ? sinceNow(i) : null;
-      label.innerHTML = `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${escH(f.author)} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>${d ? `<br><span class="k">vs now: ${d.added} files added since, ${d.changed} changed, ${d.removed} removed</span>` : ""}`;
+      label.innerHTML = f.sha === "" ? `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · before the first commit · 0 files<br><span class="k">an empty city: step forward to watch the first commit rise${d ? ` (vs now: ${d.added} files added since)` : ""}</span>` : `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${escH(f.author)} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>${d ? `<br><span class="k">vs now: ${d.added} files added since, ${d.changed} changed, ${d.removed} removed</span>` : ""}`;
       slider.value = String(i); if (cmp.value !== "") showCmp();
       ticks.querySelectorAll<HTMLElement>("i").forEach((t, k) => { t.classList.toggle("on", k === i); t.classList.toggle("past", k < i); });
     };

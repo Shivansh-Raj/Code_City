@@ -71,3 +71,4 @@ c83: docs refresh, visual check of JS trace (no code change).
 c84: home page launcher (src/home.ts, tests/home.test.ts).
 c85: clone confirmation; vitest include tests/ only (a clone's tests had been picked up).
 c86: home page script had a quote bug (page JS failed to parse, so Build city did nothing); fixed + parse test. 113 green.
+c87: time travel frame 0 = empty city.

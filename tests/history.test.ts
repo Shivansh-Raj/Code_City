@@ -21,20 +21,22 @@ describe("time travel", () => {
       const headBefore = fs.readFileSync(path.join(repo, ".git/HEAD"), "utf8"), listBefore = fs.readdirSync(path.join(repo, "app")).sort();
       const city = new LiveCity(new RepoAnalyzer(repo)); city.init();
       const tl = await buildTimeline({ root: repo, cacheDir: cache, cfg: city.cfg, liveGraph: city.graph, liveLayout: city.layout, steps: 10 });
-      expect(tl.frames.map((f) => f.subject)).toEqual(["c1", "c2", "c3", "c4"]);
-      expect(tl.frames.map((f) => f.files)).toEqual([2, 3, 3, 3]);
-      expect(tl.steps).toHaveLength(3);
-      expect(tl.steps[0].fwd.files.added).toEqual(["app/c.py"]); expect(tl.steps[1].fwd.files.removed).toEqual(["app/a.py"]); expect(tl.steps[1].fwd.files.added).toEqual(["app/d.py"]);
+      expect(tl.frames.map((f) => f.subject)).toEqual(["empty repository: before the first commit", "c1", "c2", "c3", "c4"]);
+      expect(tl.frames.map((f) => f.files)).toEqual([0, 2, 3, 3, 3]);
+      expect(tl.steps).toHaveLength(4);
+      expect(tl.steps[0].fwd.files.added.sort()).toEqual(["app/a.py", "app/b.py"]); // the first commit rises out of an empty city
+      expect(tl.steps[1].fwd.files.added).toEqual(["app/c.py"]); expect(tl.steps[2].fwd.files.removed).toEqual(["app/a.py"]); expect(tl.steps[2].fwd.files.added).toEqual(["app/d.py"]);
       // walk back to the first frame, then forward again
       let g = city.graph, l = city.layout;
-      for (let i = tl.steps.length - 1; i >= 0; i--) { g = applyGraphDiff(g, tl.steps[i].back.graph); l = applyLayoutDiff(l, tl.steps[i].back.layout); }
+      for (let i = tl.steps.length - 1; i >= 1; i--) { g = applyGraphDiff(g, tl.steps[i].back.graph); l = applyLayoutDiff(l, tl.steps[i].back.layout); }
       expect(g.nodes.filter((n) => n.kind === "file").map((n) => n.id).sort()).toEqual(["app/a.py", "app/b.py"]);
       expect(Object.values(l.entries).filter((e) => e.kind === "building")).toHaveLength(2);
-      for (const s of tl.steps) { g = applyGraphDiff(g, s.fwd.graph); l = applyLayoutDiff(l, s.fwd.layout); }
+      { const e = applyGraphDiff(g, tl.steps[0].back.graph); expect(e.nodes).toEqual([]); expect(Object.keys(applyLayoutDiff(l, tl.steps[0].back.layout).entries)).toEqual([]); }
+      for (const s of tl.steps.slice(1)) { g = applyGraphDiff(g, s.fwd.graph); l = applyLayoutDiff(l, s.fwd.layout); }
       expect(g.nodes).toEqual(city.graph.nodes); expect(g.edges).toEqual(city.graph.edges);
       expect(l.entries).toEqual(city.layout.entries);
       // buildings that exist in several frames keep their position
-      expect(tl.steps[0].fwd.layout.entriesUpsert["app/b.py"]).toBeUndefined();
+      expect(tl.steps[1].fwd.layout.entriesUpsert["app/b.py"]).toBeUndefined();
       // the source repo was not modified, and the throwaway clone is gone
       expect(fs.readFileSync(path.join(repo, ".git/HEAD"), "utf8")).toBe(headBefore); expect(fs.readdirSync(path.join(repo, "app")).sort()).toEqual(listBefore);
       expect(fs.existsSync(path.join(cache, "timeline-clone"))).toBe(false);

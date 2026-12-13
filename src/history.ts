@@ -78,9 +78,20 @@ export async function buildTimeline(opts: {
     const g = diffGraphs(A, B); g.meta = B.meta;
     return { type: "diff", seq, at: new Date(picks[to].at * 1000).toISOString(), files: fileSets(A, B), graph: g, layout: diffLayouts(layouts[from], layouts[to]), notes: summarize(A, B), took: { analyzeMs: 0 } };
   };
-  const steps = [];
+  const steps: Timeline["steps"] = [];
   for (let i = 0; i < last; i++) steps.push({ fwd: mk(i, i + 1, i + 1), back: mk(i + 1, i, i) });
+  // frame 0 = the empty city before the first commit; stepping forward raises the first commit's files
+  const emptyG: Graph = { ...graphs[0], nodes: [], edges: [], issues: [] };
+  const emptyL: Layout = { ...layouts[0], entries: {}, stats: { buildings: 0, districts: 0, archiveLots: 0 } };
+  const g0 = diffGraphs(emptyG, graphs[0]); g0.meta = graphs[0].meta;
+  const at0 = new Date(picks[0].at * 1000).toISOString();
+  const lay = (from: Layout, to: Layout) => diffLayouts(from, to);
+  steps.unshift({
+    fwd: { type: "diff", seq: 0, at: at0, files: fileSets(emptyG, graphs[0]), graph: g0, layout: lay(emptyL, layouts[0]), notes: summarize(emptyG, graphs[0]), took: { analyzeMs: 0 } },
+    back: { type: "diff", seq: 0, at: at0, files: fileSets(graphs[0], emptyG), graph: diffGraphs(graphs[0], emptyG), layout: lay(layouts[0], emptyL), notes: summarize(graphs[0], emptyG), took: { analyzeMs: 0 } },
+  });
   const frames: Frame[] = picks.map((p, i) => ({ ...p, files: graphs[i].nodes.filter((n) => n.kind === "file" && !n.archive).length }));
+  frames.unshift({ sha: "", at: picks[0].at, author: "", subject: "empty repository: before the first commit", files: 0 });
   fs.rmSync(clone, { recursive: true, force: true });
   opts.onProgress?.(picks.length + 1, picks.length + 1, "done");
   log(`timeline: ${frames.length} frames in ${Date.now() - t0}ms`);

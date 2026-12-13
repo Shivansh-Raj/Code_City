@@ -32,14 +32,19 @@ describe.skipIf(!hasDist)("time travel in the browser", () => {
     expect(await page.evaluate(() => (window as any).__city.stats.buildings)).toBe(4);
     await page.click("#ttbtn");
     await page.waitForFunction(() => !(document.getElementById("ttslider") as HTMLInputElement).disabled, null, { timeout: 40000 });
-    await page.evaluate(() => (window as any).__timeTravel.goto(0));
-    await page.waitForFunction(() => (window as any).__timeTravel.index() === 0, null, { timeout: 15000 });
+    await page.evaluate(() => (window as any).__timeTravel.goto(1));
+    await page.waitForFunction(() => (window as any).__timeTravel.index() === 1, null, { timeout: 15000 });
     expect(await page.evaluate(() => (window as any).__city.stats.buildings)).toBe(2);
     expect(await page.textContent("#ttlabel")).toContain("c1");
     expect(await page.textContent("#ttlabel")).toMatch(/vs now: 2 files added since/);
     await page.waitForFunction(() => (window as any).__cityApi.slot("pkg/a/c.py") === null, null, { timeout: 8000 }); // crumbled away
+    // frame 0 is the empty city before the first commit
+    await page.evaluate(() => (window as any).__timeTravel.goto(0));
+    await page.waitForFunction(() => (window as any).__timeTravel.index() === 0, null, { timeout: 15000 });
+    await page.waitForFunction(() => (window as any).__city.stats.buildings === 0, null, { timeout: 8000 });
+    expect(await page.textContent("#ttlabel")).toContain("before the first commit");
     await page.click("#ttnow");
-    await page.waitForFunction(() => (window as any).__timeTravel.index() === 2, null, { timeout: 15000 });
+    await page.waitForFunction(() => (window as any).__timeTravel.index() === 3, null, { timeout: 15000 });
     expect(await page.evaluate(() => (window as any).__city.stats.buildings)).toBe(4);
     expect(await page.evaluate(() => !!(window as any).__cityApi.slot("pkg/b/d.py"))).toBe(true);
     expect(await page.evaluate(() => (window as any).__cityApi.camera.position.toArray())).toEqual(cam0);
