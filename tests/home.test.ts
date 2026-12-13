@@ -29,7 +29,10 @@ describe("home page", () => {
   it("serves the page, lists cities, rejects bad input and foreign hosts, builds a city", async () => {
     home = await startHome(4241, { cacheDir: cache, childPortBase: 4440 });
     const base = home.url;
-    expect(await (await fetch(base + "/")).text()).toContain("Build a city");
+    const html = await (await fetch(base + "/")).text();
+    expect(html).toContain("Build a city");
+    const script = /<script>([\s\S]*)<\/script>/.exec(html)![1];
+    expect(() => new Function(script)).not.toThrow(); // the page script must at least parse (a stray quote once broke every button)
     expect((await (await fetch(base + "/api/cities")).json()).cities[0].name).toBe("demo");
     const post = (input: string, headers: Record<string, string> = {}) => fetch(base + "/api/open", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ input }) });
     expect((await post("--help")).status).toBe(400);

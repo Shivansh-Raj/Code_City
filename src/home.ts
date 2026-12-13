@@ -137,7 +137,7 @@ const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&g
 const post=(u,b)=>fetch(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then((r)=>r.json());
 function status(t,err){const s=$("status");s.textContent=t;s.className=err?"err":"";}
 function ask(url,input){
-  const s=$("status");s.className="";s.innerHTML="This will <b>clone</b> "+esc(url)+" from GitHub into <code>target/</code> (network use, then read-only). <button id=\"yes\">Clone and build</button> <button id=\"no\">Cancel</button>";
+  const s=$("status");s.className="";s.innerHTML="This will <b>clone</b> "+esc(url)+" from GitHub into <code>target/</code> (network use, then read-only). <button id=yes>Clone and build</button> <button id=no>Cancel</button>";
   $("yes").onclick=()=>open(input,true);$("no").onclick=()=>{status("cancelled: nothing was cloned");$("go").disabled=false;};
 }
 async function open(input,ok){

@@ -165,3 +165,4 @@ Cycle 82 (REQUEST TRACE for JS/TS: tree-sitter walker records call sites and imp
 Cycle 83: README + FINAL_REPORT refreshed for cycles 67-82; c83 JS-trace visual check done.
 Cycle 84: home page (code-city with no args): saved cities + build from path/name/GitHub URL, ⌂ Home link in HUD. 113 tests green.
 Cycle 85: home page asks before cloning (needsClone confirm); button re-enabled; vitest ignores target/. 113 green.
+Cycle 86: fixed home page script syntax error; test parses page script.
