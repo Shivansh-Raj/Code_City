@@ -62,6 +62,10 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
       const fns = g.nodes.filter((x) => x.kind === "function" && x.parent === n.id).sort((a, b) => (b.metrics.complexity ?? 0) - (a.metrics.complexity ?? 0)).slice(0, 6);
       if (fns.length) body += `<h3>Most complex functions</h3>` + fns.map((f) => `<div>${link(f.id, f.name)} <span class="k">cx ${f.metrics.complexity} · lines ${f.line}-${f.endLine}</span></div>`).join("");
       const out = g.edges.filter((e) => e.from === n.id), inn = g.edges.filter((e) => e.to === n.id);
+      if (n.role === "product" && !n.archive && n.metrics.testedBy !== undefined) {
+        const tests = [...new Set(inn.filter((e) => ctx.nodeById.get(e.from)?.role === "tests").map((e) => e.from))];
+        body += `<h3>Tests (static link)</h3>` + (tests.length ? tests.slice(0, 6).map((t) => `<div>${link(t)}</div>`).join("") + (tests.length > 6 ? `<div class="k">… ${tests.length - 6} more</div>` : "") : `<div class="k">no test file imports this file</div>`) + `<div class="k">import evidence only; this is not coverage</div>`;
+      }
       body += `<h3>Imports (${out.length})</h3>` + out.slice(0, 14).map((e) => `<div>${link(e.to, e.to.replace(/^ext:\w+:|^system:/, ""))} <span class="k">${ctx.nodeById.get(e.to)?.extCategory ?? e.kind}${e.confidence === "inferred" ? " · inferred" : ""}</span></div>`).join("") + (out.length > 14 ? `<div class="k">… ${out.length - 14} more</div>` : "")
         + `<h3>Imported by (${inn.length})</h3>` + inn.slice(0, 14).map((e) => `<div>${link(e.from)}</div>`).join("") + (inn.length > 14 ? `<div class="k">… ${inn.length - 14} more</div>` : "");
     }
@@ -110,12 +114,14 @@ export function initQuality(ctx: UiCtx) {
   const q = ctx.graph.meta.quality;
   const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
   if (!q) { host.innerHTML = ""; return; }
+  const untested = ctx.graph.nodes.filter((n) => n.kind === "file" && !n.archive && n.role === "product" && n.metrics.testedBy === 0 && (n.metrics.sloc ?? 0) >= 40 && !n.metrics.orphan).sort((a, b) => (b.metrics.fanIn ?? 0) - (a.metrics.fanIn ?? 0) || (b.metrics.sloc ?? 0) - (a.metrics.sloc ?? 0));
   const short = (f: string) => f.split("/").slice(-2).join("/");
   const row = (a: string, b: string, go: string) => `<div class="row" data-go="${esc(go)}"><span>${esc(a)}</span><i class="k">${esc(b)}</i></div>`;
   host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Structure (${q.cycles.length} cycles, ${q.dups.length} duplicates, ${q.orphans.length} unreferenced)</summary>
     <h3>Import cycles (${q.cycles.length})</h3>${q.cycles.slice(0, 8).map((c) => row(c.slice(0, 3).map(short).join(" ⇄ ") + (c.length > 3 ? " …" : ""), `${c.length} files`, c[0])).join("") || '<div class="k">none</div>'}
     <h3>Duplicated blocks (${q.dups.length})</h3>${q.dups.slice(0, 8).map((d) => row(`${short(d.a)}:${d.aLine} ≈ ${short(d.b)}:${d.bLine}`, `${d.lines} lines`, d.a)).join("") || '<div class="k">none</div>'}
     <h3>Hubs (fan-in / fan-out)</h3>${q.hubs.slice(0, 6).map((h) => row(short(h.id), `${h.fanIn} in · ${h.fanOut} out`, h.id)).join("") || '<div class="k">none</div>'}
+    ${untested.length ? `<h3>No test imports them (${untested.length})</h3>${untested.slice(0, 6).map((n) => row(short(n.id), `${n.metrics.sloc} SLOC · ${n.metrics.fanIn ?? 0} importers`, n.id)).join("")}<div class="k">static: no file in a tests zone imports these; not a coverage measurement</div>` : ""}
     ${q.gods?.length ? `<h3>Very large files (${q.gods.length})</h3>${q.gods.slice(0, 6).map((g) => row(short(g.id), g.reasons.join(", "), g.id)).join("")}` : ""}
     ${q.dead?.length ? `<h3>Names never referenced (${q.dead.length})</h3>${q.dead.slice(0, 8).map((d) => row(d.name, `${short(d.file)}:${d.line}`, d.file)).join("")}<div class="k">inferred: name appears once in the repo; dynamic calls, decorators and public APIs are not seen</div>` : ""}
     <h3>No static importer (${q.orphans.length})</h3><div class="k">${q.orphans.slice(0, 10).map((o) => `<a href="#" data-go="${esc(o)}">${esc(short(o))}</a>`).join(" · ")}</div>

@@ -50,3 +50,16 @@ describe("dead functions and god files", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("test links", () => {
+  it("records how many test files import a product file", async () => {
+    const { RepoAnalyzer } = await import("../src/analyzer/analyze.js");
+    const { makeRepo, rm } = await import("./helpers.js");
+    const repo = makeRepo({ "pkg/a.py": "def f():\n    return 1\n", "pkg/b.py": "def g():\n    return 2\n", "pkg/__init__.py": "", "tests/test_a.py": "from pkg.a import f\ndef test_f():\n    assert f() == 1\n" });
+    try {
+      const a = new RepoAnalyzer(repo); a.refresh(); const g = a.build();
+      const m = (id: string) => g.nodes.find((n) => n.id === id)!.metrics.testedBy;
+      expect(m("pkg/a.py")).toBe(1); expect(m("pkg/b.py")).toBe(0);
+    } finally { rm(repo); }
+  });
+});

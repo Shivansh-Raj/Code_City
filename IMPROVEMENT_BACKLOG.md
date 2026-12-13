@@ -17,8 +17,8 @@
 16. [DONE cycle 6: search covers routes, hosts, deps, infra; secrets deliberately not indexed]
 
 - [x] Cycle 11: tree-sitter grammars (JS/TS/Go/Java/Rust/C/C++/C#/Ruby/PHP/shell)
-- [ ] SQL parsing for tables/migrations (data flow)
-- [ ] Env var / config-key inventory
+- [x] SQL parsing for tables/migrations (data flow)
+- [x] Env var / config-key inventory
 - [x] Env var / config-key inventory (cycle 12)
 - [x] function-level dead names + god-file label (cycle 14)
 - [x] cycle edges on roads, bridges by declared status (cycle 15)
@@ -31,3 +31,4 @@
 - [~] refactor god functions: analyze.build 120->96, main.ts buildCity untouched (cycle 22)
 - [x] license summary (cycle 23). Outdated/vulnerable: impossible offline; not faked
 - [x] commit-vs-now summary in time travel (cycle 24). Arbitrary A-vs-B commit compare still open
+- [x] test-to-code static links + untested list (cycle 26)

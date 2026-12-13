@@ -48,3 +48,5 @@ Cycle 23 (license summary in Deps tab, lockfile-only) DONE. Cycle 24 = Python li
 Cycle 24 (time travel shows net 'vs now' file changes) DONE. Cycle 25 = test on a second kind of repo: build a local multi-service fixture (compose + Go + TS) and review.
 
 Cycle 25 (multi-language fixture review) DONE. Cycle 26 = service-level view live updates? / refresh docs.
+
+Cycle 26 (test-to-code static links, untested list) DONE. Cycle 27 = perf re-check at 5k + GPU numbers; then service-view live updates.

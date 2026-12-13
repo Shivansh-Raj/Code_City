@@ -10,3 +10,4 @@
 - c23: license counts + copyleft family grouping in Deps tab (src/licenses.ts); only lockfile license text is used
 - c24: time-travel label shows files added/changed/removed between the sampled commit and now (replayed forward diffs)
 - c25: reviewed a Go+TS+Python+compose+SQL+proto fixture. Fixed: small manifest-bearing top dirs were demoted to aux (web frontend lost cycle/API detection); proto/graphql in aux zones now scanned; long labels clipped on canvas (now shrink to fit); empty CLI heading hidden
+- c26: metrics.testedBy, detail 'Tests (static link)', Structure 'No test imports them' list (labelled not-coverage)

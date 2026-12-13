@@ -73,6 +73,7 @@ export function applyRisk(graph: Graph, cfg: Config): void {
     add("debt", m.markers ?? 0, clamp01((m.markers ?? 0) / 5));
     if (f.role === "product") {
       const tests = testedBy.get(f.id) ?? 0;
+      f.metrics.testedBy = tests; // static evidence only (a test file imports it); not coverage
       add("testGap", tests, tests > 0 ? 0 : clamp01((m.sloc ?? 0) / T.trivialSloc));
     }
     const wsum = factors.reduce((s, x) => s + x.weight, 0) || 1;
