@@ -62,3 +62,4 @@
 - c75: rim light.
 - c76: timeline ticks.
 - c77: blast radius.
+- c78: ghost mode.

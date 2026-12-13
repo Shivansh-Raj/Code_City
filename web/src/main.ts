@@ -106,6 +106,7 @@ function buildCity(graph: Graph, layout: Layout) {
   // ---- modes / filters -------------------------------------------------------------------
   let heightMode: "sloc" | "complexity" = "sloc";
   let colorMode: ColorMode = "zone";
+  let ghostOn = false; // ghost mode: product files nothing imports (orphans) or that hold never-referenced names fade to ghosts
   let spotlight: Set<string> | null = null; // request trace: only these ids stay lit
   let filter: Filter = { lang: "", risk: "all", recent: 0, author: "" };
   const refTime = () => graph.meta.git?.refTime ?? 0;
@@ -179,10 +180,11 @@ function buildCity(graph: Graph, layout: Layout) {
       m4.compose(new THREE.Vector3(x + w / 2, 0.1, z + d / 2), q, new THREE.Vector3(w, h, d));
       buildings.setMatrixAt(i, m4);
       const base = colorOf(n), on = passes(n) && (!spotlight || spotlight.has(s.id!));
-      c.set(base).multiplyScalar((0.62 + Math.min(0.4, h / 60)) * (on ? 1 : 0.14)); buildings.setColorAt(i, c);
+      const ghost = ghostOn && on && n.role === "product" && !!(n.metrics.orphan || n.metrics.dead || n.metrics.deadFns);
+      c.set(base).multiplyScalar((0.62 + Math.min(0.4, h / 60)) * (on ? 1 : 0.14) * (ghost ? 0.45 : ghostOn && on && n.role === "product" ? 1.15 : 1)); buildings.setColorAt(i, c);
       const risk = on ? s.risk : 0, dmg = on && !s.dying ? issueScore.get(s.id) ?? 0 : 0;
       const grid = windowGrid(w, h, d, on ? n.metrics.functions ?? 0 : 0);
-      aInfo.setXYZW(i, grid.pLit, risk, ((i * 2654435761) >>> 0) / 4294967296, s.flash);
+      aInfo.setXYZW(i, ghost ? grid.pLit * 0.3 : grid.pLit, risk, ((i * 2654435761) >>> 0) / 4294967296, s.flash);
       aDmg.setXY(i, Math.min(0.6, dmg / 14), Math.min(0.4, dmg / 20));
       aGrid.setXYZ(i, grid.colsX, grid.colsZ, grid.floors);
       aDim.setXYZ(i, w, h, d);
@@ -479,7 +481,7 @@ function buildCity(graph: Graph, layout: Layout) {
     </div>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
-      ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false], ["l-cb", "color-blind-safe risk colors", false], ["l-hc", "high-contrast interface (K)", false], ["l-calm", "reduced motion", false]]
+      ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-ghost", "ghost unreferenced files (no importer, or holds never-called names)", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false], ["l-cb", "color-blind-safe risk colors", false], ["l-hc", "high-contrast interface (K)", false], ["l-calm", "reduced motion", false]]
       .map(([id, t, on]) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${t}</label>`).join("")}</details>`;
   const renderStats = () => {
     const nHigh = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk && n.risk.level !== "healthy" && n.risk.level !== "watch").length;
@@ -503,6 +505,7 @@ function buildCity(graph: Graph, layout: Layout) {
     roads: (v: boolean) => setLayer("roads", v), tests: (v: boolean) => setLayer("tests", v), aux: (v: boolean) => setLayer("aux", v),
     bridges: (v: boolean) => setLayer("bridges", v), std: (v: boolean) => setLayer("std", v), island: (v: boolean) => setLayer("island", v),
     damage: (v: boolean) => (fx.visible = v), gates: (v: boolean) => (gateGroup.visible = v), heat: (v: boolean) => (bU.uHeat.value = v ? 1 : 0),
+    ghost: (v: boolean) => { ghostOn = v; placeBuildings(); },
     arch: (v: boolean) => { archiveVisible = v; const a = districtGroup.getObjectByName("archive"); if (a) a.visible = v; },
     cx: (v: boolean) => { heightMode = v ? "complexity" : "sloc"; for (const s of slots) if (s.id !== null) s.curH = heightOf(s.e); placeBuildings(); rebuildFx(); rebuildGates(); },
     cb: (v: boolean) => { prefs.cb = v; savePrefs(); setColorBlindSafe(v); placeBuildings(); rebuildFx(); },
@@ -511,7 +514,7 @@ function buildCity(graph: Graph, layout: Layout) {
     low: (v: boolean) => { bloomOn = !v; bU.uSway.value = v ? 0 : 1; motes.visible = !v; renderer.setPixelRatio(v ? 1 : Math.min(devicePixelRatio, 2)); resize(); },
   };
   on("l-roads", api.roads); on("l-tests", api.tests); on("l-aux", api.aux); on("l-bridges", api.bridges); on("l-std", api.std); on("l-island", api.island);
-  on("l-cb", api.cb); on("l-hc", api.hc); on("l-calm", api.calm); on("l-damage", api.damage); on("l-gates", api.gates); on("l-heat", api.heat); on("l-arch", api.arch); on("l-cx", api.cx); on("l-low", api.low);
+  on("l-cb", api.cb); on("l-hc", api.hc); on("l-calm", api.calm); on("l-damage", api.damage); on("l-gates", api.gates); on("l-heat", api.heat); on("l-arch", api.arch); on("l-ghost", api.ghost); on("l-cx", api.cx); on("l-low", api.low);
 
   const svc = m.services.map((s, i) => `<div><i style="background:${SERVICE_HUES[i % SERVICE_HUES.length]}"></i>${s}</div>`).join("");
   $("legend").innerHTML = `<details open><summary>Legend</summary><b>Product subsystems</b>${svc}<b style="display:block;margin-top:6px">Other zones</b>`
