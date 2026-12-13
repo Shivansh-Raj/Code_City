@@ -42,3 +42,4 @@
 - c55: nested tests -> tests role (supersedes c52 root-only rule).
 - c56: detectServices ignores test files.
 - c57: audit only, no code change.
+- c58: isTestFile tests.

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { analyzeRepo, classifyZones } from "../src/analyzer/analyze.js";
+import { analyzeRepo, classifyZones, isTestFile } from "../src/analyzer/analyze.js";
 import { DEFAULT_CONFIG } from "../src/config.js";
 import { globToRegExp } from "../src/analyzer/walk.js";
 import { makeRepo, rm } from "./helpers.js";
@@ -167,5 +167,12 @@ describe("flat repo root tests", () => {
     expect(role("pkg/util_test.py")).toBe("tests");
     expect(role("pkg/core.py")).toBe("product");
     expect(g.meta.services).not.toContain("pkg/tests");
+  });
+});
+
+describe("isTestFile", () => {
+  it("matches test naming conventions and not lookalikes", () => {
+    for (const p of ["test_a.py", "pkg/a_test.go", "pkg/tests/x.py", "src/__tests__/a.ts", "a/b.spec.tsx", "conftest.py", "web/x.test.js"]) expect(isTestFile(p), p).toBe(true);
+    for (const p of ["latest.py", "pkg/attest.py", "contest/a.py", "src/protest.ts", "pkg/testing_utils.py", "a/b.spectrum.ts"]) expect(isTestFile(p), p).toBe(false);
   });
 });

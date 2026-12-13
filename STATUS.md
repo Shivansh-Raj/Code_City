@@ -112,3 +112,5 @@ Cycle 55 (REAL BUG: tests/ dirs and test_*/*_test files nested in product packag
 Cycle 56 (tests/ dirs are no longer listed as product subsystems; visual check of nested-tests fixture: tests sit as a reduced-scale sub-district; 99 green) DONE. Cycle 57 = open.
 
 Cycle 57 (audit: nested test files add no dead-name or risk noise; risk scores sane on recall-agent) DONE. Cycle 58 = open.
+
+Cycle 58 (isTestFile edge-case test: lookalikes like latest.py/contest/ are not tests; 100 green) DONE. Cycle 59 = open.
