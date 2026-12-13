@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Graph } from "../../src/types";
 import type { Layout } from "../../src/layout/layout";
-import { EXT_COLORS, ROAD_COLORS } from "./palette";
+import { CYCLE_ROAD, EXT_COLORS, ROAD_COLORS, UNDECLARED_CHIP } from "./palette";
 
 export interface Connections {
   groups: { roadsProduct: THREE.Group; roadsTests: THREE.Group; roadsAux: THREE.Group; bridgesPrimary: THREE.Group; bridgesStdlib: THREE.Group };
@@ -73,7 +73,7 @@ export function buildConnections(graph: Graph, layout: Layout, uTime: { value: n
     const f = Math.sqrt(r.weight / maxW[r.cls]);
     const group = r.cls === "product" ? groups.roadsProduct : r.cls === "tests" ? groups.roadsTests : groups.roadsAux;
     addCurve(group, new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(b.x, b.y, b.z), 5, r.from < r.to ? 0.9 : -0.9,
-      0.06 + 0.22 * f, ROAD_COLORS[r.cls], r.cls === "product" ? 0.42 : 0.28, Math.ceil(2 + 9 * f), 0.10 + 0.10 * f, 1.6 + 1.2 * f, r.cls === "product" ? 0.95 : 0.6);
+      0.06 + 0.22 * f, r.cycle ? CYCLE_ROAD : ROAD_COLORS[r.cls], r.cycle ? 0.6 : r.cls === "product" ? 0.42 : 0.28, Math.ceil(2 + 9 * f), 0.10 + 0.10 * f, 1.6 + 1.2 * f, r.cls === "product" ? 0.95 : 0.6);
   }
 
   // outer island
@@ -92,7 +92,7 @@ export function buildConnections(graph: Graph, layout: Layout, uTime: { value: n
   ids.forEach((id, i) => {
     const e = W.external[id];
     m4.compose(new THREE.Vector3(e.rect.x + e.rect.w / 2, 0.3, e.rect.z + e.rect.d / 2), q, new THREE.Vector3(e.rect.w * 0.82, e.h, e.rect.d * 0.82));
-    chips.setMatrixAt(i, m4); chips.setColorAt(i, col.set(EXT_COLORS[e.group]).multiplyScalar(e.group === "stdlib" ? 0.5 : 0.95));
+    chips.setMatrixAt(i, m4); chips.setColorAt(i, col.set(e.undeclared ? UNDECLARED_CHIP : EXT_COLORS[e.group]).multiplyScalar(e.group === "stdlib" ? 0.5 : e.undeclared ? 1.05 : 0.95));
     if (e.group !== "stdlib" || e.usage >= 12) { const lb = label(e.name, "#e2e8f0", 1.0); lb.position.set(e.rect.x + e.rect.w / 2, e.h + 1.4, e.rect.z + e.rect.d / 2); island.add(lb); }
   });
   island.add(chips);

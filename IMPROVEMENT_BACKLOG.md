@@ -21,3 +21,4 @@
 - [ ] Env var / config-key inventory
 - [x] Env var / config-key inventory (cycle 12)
 - [x] function-level dead names + god-file label (cycle 14)
+- [x] cycle edges on roads, bridges by declared status (cycle 15)

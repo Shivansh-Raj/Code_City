@@ -7,6 +7,7 @@ export interface Road {
   from: string; to: string; // service ids (dir paths) in the file-level view
   weight: number; // distinct importing file->file pairs
   cls: "product" | "tests" | "aux"; // role of the importing side; tests/aux roads are hidden by default (clutter)
+  cycle?: boolean; // some file pair on this road sits in one import cycle
   confidence: "detected"; // import edges are exact; labeled `import` coupling, not runtime calls
 }
 export interface Bridge {
@@ -17,7 +18,7 @@ export interface Bridge {
   kind: string;
   evidence: { file: string; line: number; text?: string }[];
 }
-export interface ExternalEntry { rect: Rect; group: "system" | "thirdparty" | "stdlib"; h: number; usage: number; name: string }
+export interface ExternalEntry { rect: Rect; group: "system" | "thirdparty" | "stdlib"; h: number; usage: number; name: string; undeclared?: boolean }
 export interface World {
   bounds: Rect; // everything: city + outer island
   anchors: Record<string, { x: number; z: number; y: number }>; // service id -> road endpoint
@@ -57,6 +58,7 @@ export function computeWorld(g: Graph, entries: Record<string, LayoutEntry>, cit
       const key = `${from.service}\0${to.service}\0${from.role}`;
       const r = roadMap.get(key) ?? roadMap.set(key, { from: from.service, to: to.service, weight: 0, cls: (from.role ?? "aux") as Road["cls"], confidence: "detected" }).get(key)!;
       r.weight++;
+      if (from.metrics.cycle && from.metrics.cycle === to.metrics.cycle) r.cycle = true;
     } else if (to.kind === "external") {
       (usage.get(to.id) ?? usage.set(to.id, new Set()).get(to.id)!).add(from.id);
       if (!from.service) continue;
@@ -92,7 +94,7 @@ export function computeWorld(g: Graph, entries: Record<string, LayoutEntry>, cit
     z += d + GROUP_GAP; maxX = Math.max(maxX, x0 + w);
   }
   const bounds: Rect = { x: city.x, z: city.z, w: maxX - city.x, d: Math.max(city.d, z - GROUP_GAP - city.z) };
-  return { bounds, anchors, external, islands, roads, bridges };
+  return flagUndeclared(g, { bounds, anchors, external, islands, roads, bridges });
 }
 
 /** Keep every existing island chip where it was; new externals go into a "new arrivals" strip east of the island. */
@@ -121,5 +123,13 @@ function pinWorld(g: Graph, city: Rect, anchors: World["anchors"], roads: Road[]
   }
   const worldRight = Math.max(...islands.map((i) => i.rect.x + i.rect.w), city.x + city.w);
   const bottom = Math.max(city.z + city.d, ...islands.map((i) => i.rect.z + i.rect.d));
-  return { bounds: { x: city.x, z: city.z, w: worldRight - city.x, d: bottom - city.z }, anchors, external, islands, roads, bridges };
+  return flagUndeclared(g, { bounds: { x: city.x, z: city.z, w: worldRight - city.x, d: bottom - city.z }, anchors, external, islands, roads, bridges });
+}
+
+/** Third-party chips for packages imported but absent from every manifest (from meta.deps; static, so "no declaration found"). */
+function flagUndeclared(g: Graph, w: World): World {
+  const und = new Set((g.meta.deps?.undeclared ?? []).map((u) => u.name.toLowerCase()));
+  if (!und.size) return w;
+  for (const e of Object.values(w.external)) if (e.group === "thirdparty" && und.has(e.name.toLowerCase())) e.undeclared = true;
+  return w;
 }

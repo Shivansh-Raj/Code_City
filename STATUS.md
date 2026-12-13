@@ -26,3 +26,5 @@ Cycle 11 (tree-sitter multi-language) DONE. Cycle 12 = SQL/data-flow (tables, mi
 Cycle 12 (env inventory) DONE. Cycle 13 = SQL tables/migrations (data flow).
 
 Cycle 14 (dead function names + very-large-file labels) DONE. Cycle 15 = cycle edges on roads + dependency bridges by declared status.
+
+Cycle 15 (cycle roads + undeclared-package chips) DONE. Cycle 16 = diff view between two commits / changed-since-last-commit overlay.

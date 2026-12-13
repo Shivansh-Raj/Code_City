@@ -69,3 +69,17 @@ describe("world: roads, bridges, outer island", () => {
     expect(unused).toEqual([]);
   });
 });
+
+describe("structural flags on the world", () => {
+  it("marks cyclic roads and undeclared third-party chips", () => {
+    const g = analyzeRepo(mk({
+      "a/x.py": "from b import y\nimport requests\n", "b/y.py": "from a import x\n", "a/__init__.py": "", "b/__init__.py": "",
+      "requirements.txt": "flask==1.0\n",
+    }));
+    const lay = computeLayout(g, DEFAULT_CONFIG.height);
+    const w = lay.world;
+    expect(w.roads.some((r) => r.cycle)).toBe(true);
+    const req = Object.values(w.external).find((e) => e.name === "requests");
+    expect(req?.undeclared).toBe(true);
+  });
+});
