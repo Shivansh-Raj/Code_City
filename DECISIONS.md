@@ -48,3 +48,4 @@ git honors core.fsmonitor/core.pager/diff.external from the repo's own config. E
 - c68: function-to-function hops inside one file are shown as a loop over the building (windows are not mapped to individual functions, so no window is claimed). Trace panel lists hops; click seeks.
 - c71: gate commits on the vitest summary line (grep 'failed'), never on a chained echo. Browser tests share a 3-worker cap.
 - c82: JS route handlers passed by reference (app.get('/x', handler)) have start=null (not traceable). Entry files by name are 'inferred'. Default imports resolve only by same-name function or the file's single exported function (inferred).
+Pushed main to github.com/Shivansh-Raj/Code_City at user's explicit request (README features section added).
