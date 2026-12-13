@@ -285,7 +285,7 @@ export class RepoAnalyzer {
           const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
           nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role,
             lang: "python", service: serviceOf(p.rel), quality: "exact", line: f.line, endLine: f.endLine,
-            metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity, ...(f.decorated ? { decorated: 1 } : {}) } });
+            metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity, ...(f.decorated ? { decorated: 1 } : {}), ...(f.kind === "method" ? { method: 1 } : {}) } });
           cSum += f.complexity; cMax = Math.max(cMax, f.complexity);
         }
         m.functions = p.py.functions.length; m.classes = p.py.classes.length;

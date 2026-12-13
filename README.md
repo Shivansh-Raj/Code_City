@@ -101,7 +101,7 @@ The Docs tab links .md/.rst files to the repo files they mention (backticked or 
 Detail panel lists test files that import a product file; the Structure tab lists sizeable product files no test imports. This is import evidence only, not coverage.
 
 ## Dead names and large files
-Structure tab: function names that appear exactly once in the repo (inferred; dynamic calls/decorators/public APIs are invisible) and files with >=600 SLOC, >=40 functions or complexity sum >=250.
+Structure tab: function names that appear exactly once in the repo (inferred; dynamic calls and public APIs are invisible). Class methods, exported functions and decorated Python functions are never listed, since frameworks and callers outside the repo reach them by name and files with >=600 SLOC, >=40 functions or complexity sum >=250.
 
 ## Environment variables
 The Env tab lists variables read by code (`os.environ`, `process.env`, `os.Getenv`, `env::var`, `System.getenv`, ...) against those declared in `.env.example`, compose `environment:` and Dockerfile `ENV`/`ARG`. Names and file:line only; values are never read into the graph. Static patterns, so dynamically built names are missed.

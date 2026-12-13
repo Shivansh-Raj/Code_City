@@ -15,14 +15,14 @@ export interface DeadFn { id: string; name: string; file: string; line: number }
 /** Functions whose name appears exactly once in the whole repo (its own definition). Static and inferred: dynamic dispatch, reflection, decorators and public API are not seen. */
 export function findDeadFunctions(fns: GraphNode[], parsed: { rel: string; idents?: Record<string, number> }[], api: Endpoint[]): DeadFn[] {
   const total = new Map<string, number>();
-  const want = new Set(fns.filter((f) => (!f.name.includes(".") || f.lang === "python") && !((f.metrics.method || f.metrics.exported) && f.lang !== "python")).map((f) => f.name.split(".").pop()!).filter((n) => n.length >= 4 && /^[A-Za-z_]\w*$/.test(n) && !SKIP_NAME.test(n)));
+  const want = new Set(fns.filter((f) => (!f.name.includes(".") || f.lang === "python") && !(f.metrics.method || (f.metrics.exported && f.lang !== "python"))).map((f) => f.name.split(".").pop()!).filter((n) => n.length >= 4 && /^[A-Za-z_]\w*$/.test(n) && !SKIP_NAME.test(n)));
   if (!want.size) return [];
   for (const p of parsed) if (p.idents) for (const n of want) { const c = p.idents[n]; if (c) total.set(n, (total.get(n) ?? 0) + c); }
   const routeLines = new Set(api.filter((e) => e.dir === "in").map((e) => `${e.file}`));
   const out: DeadFn[] = [];
   for (const f of fns) {
     const n = f.name.split(".").pop()!;
-    if ((f.name.includes(".") && f.lang !== "python") || ((f.metrics.method || f.metrics.exported) && f.lang !== "python") || !want.has(n) || (total.get(n) ?? 0) > 1 || f.line === undefined) continue;
+    if ((f.name.includes(".") && f.lang !== "python") || (f.metrics.method || (f.metrics.exported && f.lang !== "python")) || !want.has(n) || (total.get(n) ?? 0) > 1 || f.line === undefined) continue;
     if (f.metrics.decorated) continue; // registered by a decorator (route, fixture, command, task): called by a framework, not by name
     if (/^(on|handle|visit|test)[A-Z_]/.test(n) || routeLines.has(f.path)) continue; // handlers wired by decorators/frameworks
     out.push({ id: f.id, name: f.name, file: f.path, line: f.line });
