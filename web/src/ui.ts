@@ -184,7 +184,7 @@ export function initApi(ctx: UiCtx) {
     ${queues.length ? `<h3>Queues / topics (${queues.length}, inferred)</h3>${queues.slice(0, 12).map((e) => row(`<b>${e.dir === "in" ? "consumes" : "publishes"}</b> ${esc(e.path)}`, `${e.file.split("/").pop()}:${e.line}`, e.file)).join("")}` : ""}
     ${cron.length ? `<h3>Scheduled jobs (${cron.length})</h3>${cron.map((e) => row(esc(e.path.slice(0, 40)), `${e.file.split("/").pop()}:${e.line}`, e.file)).join("")}` : ""}
     <h3>Calls out (${hosts.size} hosts)</h3>${[...hosts].sort((a, b) => b[1].n - a[1].n).slice(0, 14).map(([h, v]) => row(esc(h), `${v.n}×${v.inferred ? " · inferred" : ""}`, v.file)).join("") || '<div class="k">none</div>'}
-    <h3>CLI entry points (${cli.length})</h3><div class="k">${cli.map((e) => esc(e.path)).slice(0, 30).join(" · ")}</div>
+    ${cli.length ? `<h3>CLI entry points (${cli.length})</h3><div class="k">${cli.map((e) => esc(e.path)).slice(0, 30).join(" · ")}</div>` : ""}
     <div class="k">static patterns only: routes built dynamically at runtime are not visible</div></details>`;
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }

@@ -22,3 +22,6 @@ Chose the prebuilt WASM bundle (no native compile, no network at runtime; publis
 
 ## Cycle 22: partial refactor only
 Extracted computeStructure and rollupMetrics (pure moves). Left nodes/edges assembly in build(): it shares ~15 locals, extraction would need a context object and is riskier than its value. web/src/main.ts buildCity left untouched (no unit coverage of it beyond browser tests).
+
+## Cycle 25: zone role rule
+A top-level dir with a package manifest/Dockerfile within 2 levels stays product even if < 25% of the largest zone's SLOC. Why: multi-service repos have small but real services.

@@ -38,6 +38,7 @@ function makeTraffic(items: TrafficItem[], uTime: { value: number }): THREE.Poin
 function label(text: string, color: string, height: number): THREE.Sprite {
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96;
   const ctx = cv.getContext("2d")!; ctx.font = "600 50px -apple-system, Segoe UI, sans-serif"; ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  { const w = ctx.measureText(text).width; if (w > 440) ctx.font = `600 ${Math.max(14, Math.floor((50 * 440) / w))}px -apple-system, Segoe UI, sans-serif`; } // shrink long text to fit the texture instead of clipping
   ctx.shadowColor = "#000"; ctx.shadowBlur = 8; ctx.fillText(text, 256, 48);
   const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
   spr.scale.set(height * 5.33, height, 1); return spr;
@@ -84,7 +85,7 @@ export function buildConnections(graph: Graph, layout: Layout, uTime: { value: n
   for (const isl of W.islands) {
     const plate = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: new THREE.Color(EXT_COLORS[isl.group]).multiplyScalar(0.12), roughness: 1 }));
     plate.scale.set(isl.rect.w, 0.3, isl.rect.d); plate.position.set(isl.rect.x + isl.rect.w / 2, 0, isl.rect.z + isl.rect.d / 2); island.add(plate);
-    const lb = label(names[isl.group], EXT_COLORS[isl.group], 2.4); lb.position.set(isl.rect.x + isl.rect.w / 2, 1.2, isl.rect.z - 1.2); island.add(lb);
+    const lb = label(names[isl.group], EXT_COLORS[isl.group], Math.max(0.7, Math.min(2.4, isl.rect.w / (names[isl.group].length * 0.28)))); lb.position.set(isl.rect.x + isl.rect.w / 2, 1.2, isl.rect.z - 1.2); island.add(lb);
   }
   const ids = Object.keys(W.external);
   const chips = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.2 }), Math.max(1, ids.length));

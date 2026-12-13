@@ -46,3 +46,5 @@ Cycle 22 (refactor: computeStructure + rollupMetrics extracted from build(); com
 Cycle 23 (license summary in Deps tab, lockfile-only) DONE. Cycle 24 = Python license/version info from requirements pins? (no: offline) -> instead service-level live updates or diff between two commits.
 
 Cycle 24 (time travel shows net 'vs now' file changes) DONE. Cycle 25 = test on a second kind of repo: build a local multi-service fixture (compose + Go + TS) and review.
+
+Cycle 25 (multi-language fixture review) DONE. Cycle 26 = service-level view live updates? / refresh docs.

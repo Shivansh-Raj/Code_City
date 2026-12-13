@@ -111,3 +111,12 @@ describe("glob", () => {
     expect(globToRegExp("src/*.ts").test("src/a/b.ts")).toBe(false);
   });
 });
+
+describe("zones with their own manifest", () => {
+  it("keeps a small top-level service product when it has a manifest", async () => {
+    const { manifestTops } = await import("../src/analyzer/analyze.js");
+    expect([...manifestTops(["web/package.json", "worker/app/x.py", "gw/cmd/Dockerfile", "a/b/c/go.mod", "go.mod"])].sort()).toEqual(["gw", "web"]);
+    const roles = classifyZones(new Map([["big", 10000], ["web", 300], ["misc2", 300]]), DEFAULT_CONFIG, new Set(["web"]));
+    expect(roles.get("web")).toBe("product"); expect(roles.get("misc2")).toBe("aux");
+  });
+});

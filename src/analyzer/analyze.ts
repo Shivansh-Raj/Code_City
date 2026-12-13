@@ -59,7 +59,18 @@ function rollupMetrics(nodes: Map<string, GraphNode>): void {
   }
 }
 
-export function classifyZones(slocByTop: Map<string, number>, cfg: Config): Map<string, ZoneRole> {
+/** Top-level dirs that hold their own package manifest or Dockerfile within two levels: separate deployable units, not leftovers. */
+export function manifestTops(files: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const f of files) {
+    const parts = f.split("/");
+    if (parts.length < 2 || parts.length > 3) continue;
+    if (/^(package\.json|go\.mod|pyproject\.toml|setup\.py|Cargo\.toml|pom\.xml|build\.gradle|Gemfile|composer\.json|requirements\.txt|Dockerfile)$/.test(parts[parts.length - 1])) out.add(parts[0]);
+  }
+  return out;
+}
+
+export function classifyZones(slocByTop: Map<string, number>, cfg: Config, withManifest: Set<string> = new Set()): Map<string, ZoneRole> {
   const roles = new Map<string, ZoneRole>();
   const candidates: [string, number][] = [];
   for (const [top, sloc] of slocByTop) {
@@ -70,7 +81,7 @@ export function classifyZones(slocByTop: Map<string, number>, cfg: Config): Map<
     else candidates.push([top, sloc]);
   }
   const max = Math.max(0, ...candidates.map((c) => c[1]));
-  for (const [top, sloc] of candidates) roles.set(top, sloc >= 0.25 * max && sloc > 0 ? "product" : "aux");
+  for (const [top, sloc] of candidates) roles.set(top, (sloc >= 0.25 * max || withManifest.has(top)) && sloc > 0 ? "product" : "aux");
   return roles;
 }
 
@@ -204,7 +215,7 @@ export class RepoAnalyzer {
   const slocByTop = new Map<string, number>();
   for (const p of parsed) if (!p.archive) slocByTop.set(topOf(p.rel), (slocByTop.get(topOf(p.rel)) ?? 0) + (p.sloc ?? 0));
   for (const p of parsed) if (!slocByTop.has(topOf(p.rel))) slocByTop.set(topOf(p.rel), 0);
-  const roles = classifyZones(slocByTop, cfg);
+  const roles = classifyZones(slocByTop, cfg, manifestTops(files));
   const codeFiles = parsed.filter((p) => !p.archive).map((p) => p.rel);
   const { services } = detectServices(codeFiles, roles, cfg);
   const serviceSet = new Set(services);
@@ -348,7 +359,8 @@ export class RepoAnalyzer {
   // ---- API surface: inbound routes/jobs/CLI, outbound hosts (product code only) -----------------
   const apiAll: Endpoint[] = [];
   for (const p of parsed) {
-    if ((p.archive && !/\.(proto|graphql|gql)$/.test(p.rel)) || nodes.get(p.rel)?.role !== "product" || !p.api) continue;
+    const schemaFile = /\.(proto|graphql|gql)$/.test(p.rel); // API schemas define the surface wherever they live (not in tests)
+    if ((p.archive && !schemaFile) || !p.api || (schemaFile ? nodes.get(p.rel)?.role === "tests" : nodes.get(p.rel)?.role !== "product")) continue;
     for (const e of p.api) {
       apiAll.push(e);
       if (e.dir !== "out" || !e.host || RUNTIME_RULES.some((r) => r.re.test(e.host + e.path))) continue; // known systems already have a chip

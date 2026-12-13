@@ -237,6 +237,7 @@ function buildCity(graph: Graph, layout: Layout) {
   const label = (text: string, x: number, z: number, height: number, color: string, y0: number) => {
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96;
     const cx = cv.getContext("2d")!; cx.font = "600 52px -apple-system, Segoe UI, sans-serif"; cx.fillStyle = color; cx.textAlign = "center"; cx.textBaseline = "middle";
+    { const w = cx.measureText(text).width; if (w > 440) cx.font = `600 ${Math.max(14, Math.floor((52 * 440) / w))}px -apple-system, Segoe UI, sans-serif`; }
     cx.shadowColor = "#000"; cx.shadowBlur = 8; cx.fillText(text, 256, 48);
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
     spr.scale.set(height * 5.33, height, 1); spr.position.set(x, y0 + height * 0.8 + 1, z); spr.userData.chars = text.length; spr.userData.keep = 1; spr.userData.vis = 1; districtGroup.add(spr); labels.push(spr);
