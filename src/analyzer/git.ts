@@ -12,23 +12,24 @@ export interface GitInfo { available: boolean; refTime: number; files: Map<strin
 export function readGit(root: string, windowDays: number, maxCommits = 20000): GitInfo {
   let out: string;
   try {
-    out = execFileSync("git", ["-C", root, "log", `-n${maxCommits}`, "--no-renames", "--format=COMMIT\x1f%an\x1f%at", "--numstat"], {
+    out = execFileSync("git", ["-C", root, "log", `-n${maxCommits}`, "--no-renames", "--format=COMMIT\x1f%aN\x1f%at\x1f%aE", "--numstat"], {
       maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"],
     }).toString("utf8");
   } catch (e) {
     return { available: false, refTime: 0, files: new Map(), commitCount: 0, reason: "not a git repository or git unavailable" };
   }
-  const commits: { author: string; at: number; files: [string, number, number][] }[] = [];
+  const commits: { author: string; at: number; email: string; files: [string, number, number][] }[] = [];
   let cur: (typeof commits)[number] | null = null;
   for (const line of out.split("\n")) {
     if (line.startsWith("COMMIT\x1f")) {
-      const [, author, at] = line.split("\x1f");
-      cur = { author, at: Number(at), files: [] }; commits.push(cur);
+      const [, author, at, email = ""] = line.split("\x1f");
+      cur = { author, at: Number(at), email: email.toLowerCase().replace(/^\d+\+/, ""), files: [] }; commits.push(cur);
     } else if (line && cur) {
       const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
       if (m) cur.files.push([m[3], m[1] === "-" ? 0 : +m[1], m[2] === "-" ? 0 : +m[2]]);
     }
   }
+  mergeAliases(commits);
   const refTime = commits.reduce((mx, c) => Math.max(mx, c.at), 0);
   const cutoff = refTime - windowDays * 86400;
   const files = new Map<string, FileGit>();
@@ -89,4 +90,21 @@ export function readWorktree(root: string): Map<string, "modified" | "new" | "de
     res.set(file, x === "?" || x === "A" || x === "R" || x === "C" ? "new" : x === "D" || y === "D" ? "deleted" : "modified");
   }
   return res;
+}
+
+/**
+ * One person often commits under several names (laptop vs web UI, renamed accounts). `%aN` already applies .mailmap; on top of that,
+ * names sharing an email (GitHub noreply numeric prefix stripped) or differing only in case/spacing are merged into the most frequent spelling.
+ * Emails are used only for this grouping and are never stored in the graph.
+ */
+export function mergeAliases(commits: { author: string; email: string }[]): void {
+  const key = (c: { author: string; email: string }) => (c.email && !/^(noreply|none|unknown)@/.test(c.email) ? "e:" + c.email : "n:" + c.author.toLowerCase().replace(/\s+/g, " ").trim());
+  const groups = new Map<string, Map<string, number>>();
+  for (const c of commits) { const g = groups.get(key(c)) ?? groups.set(key(c), new Map()).get(key(c))!; g.set(c.author, (g.get(c.author) ?? 0) + 1); }
+  const canon = new Map<string, string>();
+  for (const [k, names] of groups) canon.set(k, [...names].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0]);
+  // second pass: names equal ignoring case/spacing across different emails are the same person too
+  const byName = new Map<string, string>();
+  for (const name of canon.values()) { const n = name.toLowerCase().replace(/\s+/g, " ").trim(); if (!byName.has(n)) byName.set(n, name); }
+  for (const c of commits) { const name = canon.get(key(c))!; c.author = byName.get(name.toLowerCase().replace(/\s+/g, " ").trim()) ?? name; }
 }

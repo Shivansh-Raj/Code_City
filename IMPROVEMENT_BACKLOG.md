@@ -27,3 +27,4 @@
 - [x] label collision avoidance (cycle 18). Horizon seam + weather/time-of-day deferred: cosmetic, low value vs accuracy features
 - [x] narrated guided tour (cycle 19)
 - [x] screen-reader + high-contrast (cycle 20). Not done: keyboard navigation of buildings themselves (search + tabs are the keyboard path)
+- [x] author alias merging (cycle 21)

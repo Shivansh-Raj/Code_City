@@ -22,3 +22,16 @@ describe("uncommitted changes overlay", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("author aliases", () => {
+  it("merges names that share an email or differ only in case, keeping the most frequent spelling", async () => {
+    const { mergeAliases } = await import("../src/analyzer/git.js");
+    const cs = [
+      { author: "Ana Diaz", email: "ana@x.test" }, { author: "Ana Diaz", email: "ana@x.test" }, { author: "adiaz", email: "ana@x.test" },
+      { author: "Bo", email: "12345+bo@users.noreply.github.com" }, { author: "bo", email: "other@y.test" },
+      { author: "Cy", email: "" },
+    ];
+    mergeAliases(cs);
+    expect(cs.map((c) => c.author)).toEqual(["Ana Diaz", "Ana Diaz", "Ana Diaz", "Bo", "Bo", "Cy"]);
+  });
+});

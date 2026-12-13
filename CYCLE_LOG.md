@@ -5,3 +5,4 @@
 - c18: screen-space label collision avoidance (bigger labels win, overlapped fade); legend already scrolls
 - c19: guided tour (src/tour.ts), caption panel with back/next, key U
 - c20: accessibility: #sr live region announces selection, canvas role=img, high-contrast mode (K / prefers-contrast), focus-visible rings, tablist roles
+- c21: author alias merging (mailmap-aware %aN, shared email, case/space variants); emails never stored
