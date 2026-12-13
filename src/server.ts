@@ -11,7 +11,7 @@ import { buildTimeline, type Timeline } from "./history.js";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** Local-only HTTP + WebSocket server (127.0.0.1): static client, /api/graph, /api/layout, and /live (diff stream). */
-export async function startServer(city: LiveCity, port = 4173) {
+export async function startServer(city: LiveCity, port = 4173, opts: { home?: string } = {}) {
   const app = Fastify({ logger: false });
   const dist = path.resolve(HERE, "../web/dist");
   // The server is local-only, but any web page open in the same browser can still talk to localhost. Reject requests whose Host is not
@@ -22,6 +22,7 @@ export async function startServer(city: LiveCity, port = 4173) {
     if (!loopbackHost(req.headers.host) || (req.method !== "GET" && !sameOrigin(req.headers.origin, req.headers.host))) return reply.code(403).send({ error: "forbidden" });
   });
   app.get("/api/graph", async () => slimGraph(city.graph));
+  app.get("/api/info", async () => ({ home: opts.home && /^http:\/\/127\.0\.0\.1:\d+$/.test(opts.home) ? opts.home : null }));
   app.get("/api/layout", async () => city.layout);
   // time travel: computed on first request (analyzes sampled commits in a throwaway clone), then cached
   let timeline: Timeline | null = null, tState: { state: "idle" | "running" | "done" | "error"; done: number; total: number; msg: string } = { state: "idle", done: 0, total: 1, msg: "" };

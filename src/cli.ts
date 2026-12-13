@@ -12,6 +12,17 @@ import { resolveTarget } from "./resolve.js";
 import { fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
+if (args[0] === "home" || !args.some((a) => !a.startsWith("--"))) {
+  // no repo given: start the home page (saved cities + build a city from another repo)
+  if (args[0] === "home") args.shift();
+  const { startHome } = await import("./home.js");
+  const pa = args.find((a) => a.startsWith("--port="));
+  const h = await startHome(pa ? Number(pa.split("=")[1]) : 4173);
+  console.error(`[code-city] home page at ${h.url}`);
+  if (!args.includes("--no-open")) spawn(process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open", process.platform === "win32" ? ["/c", "start", h.url] : [h.url], { stdio: "ignore", detached: true }).unref();
+  process.on("SIGINT", () => h.close().finally(() => process.exit(0))); process.on("SIGTERM", () => h.close().finally(() => process.exit(0)));
+  await new Promise(() => {});
+}
 const analyzeOnly = args[0] === "analyze";
 const exportMode = args[0] === "export";
 if (analyzeOnly || exportMode) args.shift();
@@ -34,6 +45,7 @@ const { graph, layout } = city;
 const outDir = path.resolve(".cache", graph.meta.repo);
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, "graph.json"), JSON.stringify(graph));
+fs.writeFileSync(path.join(outDir, "meta.json"), JSON.stringify({ root, files: graph.nodes.filter((n) => n.kind === "file").length }));
 fs.writeFileSync(path.join(outDir, "layout.json"), JSON.stringify(layout));
 const kinds: Record<string, number> = {};
 for (const n of graph.nodes) kinds[n.kind] = (kinds[n.kind] ?? 0) + 1;
@@ -46,7 +58,7 @@ if (exportMode) {
   fs.writeFileSync(out, buildStaticHtml(graph, layout, path.join(projectDir, "web/dist")));
   log(`static city written: ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB) - open it in a browser, no server needed`);
 } else if (!analyzeOnly) {
-  const { url } = await startServer(city, portArg ? Number(portArg.split("=")[1]) : 4173);
+  const { url } = await startServer(city, portArg ? Number(portArg.split("=")[1]) : 4173, { home: args.find((a) => a.startsWith("--home="))?.slice(7) });
   if (!args.includes("--no-watch")) { await city.start(); city.on("update", (u) => log(`live update #${u.seq}: +${u.files.added.length} ~${u.files.changed.length} -${u.files.removed.length} (${u.took.analyzeMs}ms)`)); log("watching for changes"); }
   log(`city is live at ${url}`);
   if (!noOpen) spawn(process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open", process.platform === "win32" ? ["/c", "start", url] : [url], { stdio: "ignore", detached: true }).unref();

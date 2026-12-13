@@ -68,3 +68,4 @@
 - c81: static export check.
 - c82: trace for JS/TS.
 c83: docs refresh, visual check of JS trace (no code change).
+c84: home page launcher (src/home.ts, tests/home.test.ts).

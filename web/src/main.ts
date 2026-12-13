@@ -471,7 +471,7 @@ function buildCity(graph: Graph, layout: Layout) {
 
   // ---- HUD, layers, legend ---------------------------------------------------------------------
   const m = graph.meta;
-  $("hud").innerHTML = `<h1>${escH(m.repo.toUpperCase())} <span id="live" title="live update stream"></span></h1><div id="hudstats"></div>
+  $("hud").innerHTML = `<h1>${escH(m.repo.toUpperCase())} <span id="live" title="live update stream"></span></h1><a id="homelink" href="#" style="display:none;font-size:11.5px;color:#8fd0ff">⌂ Home</a><div id="hudstats"></div>
     <div class="tb">
       <button id="viewtoggle" class="wide"></button>
       <button id="ttbtn" title="scrub through the repo's git history">⏱ Time travel</button>
@@ -483,6 +483,7 @@ function buildCity(graph: Graph, layout: Layout) {
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
       ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-ghost", "ghost unreferenced files (no importer, or holds never-called names)", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false], ["l-cb", "color-blind-safe risk colors", false], ["l-hc", "high-contrast interface (K)", false], ["l-calm", "reduced motion", false]]
       .map(([id, t, on]) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${t}</label>`).join("")}</details>`;
+  fetch("/api/info").then((r) => r.json()).then((i: { home: string | null }) => { const a = document.getElementById("homelink") as HTMLAnchorElement | null; if (a && i.home) { a.href = i.home; a.style.display = "inline-block"; } }).catch(() => {});
   const renderStats = () => {
     const nHigh = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk && n.risk.level !== "healthy" && n.risk.level !== "watch").length;
     const cell = (n: number | string, l: string, cls = "") => `<div class="${cls}"><b>${n}</b><span>${l}</span></div>`;

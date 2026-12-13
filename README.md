@@ -8,6 +8,7 @@ A live 3D night-city of a software repository. Every building, road and flickeri
 
 ```bash
 npm install
+npx code-city                       # home page (no repo given): open a saved city or build one from another repo
 npx code-city <repo-path | name | owner/name | github-url>     # analyze, serve, open the browser, watch for changes
 npx code-city export <repo> [--out=city.html]   # one self-contained HTML file (no server; absolute paths removed)
 # options: --no-open  --no-watch  --port=4173      (also: npm run analyze -- <repo> writes .cache/<repo>/graph.json)
