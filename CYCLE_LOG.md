@@ -3,3 +3,4 @@
 - c16: 'uncommitted changes' color mode from read-only git status (cyan modified, green new); live-updates with the watcher
 - c17: gRPC (.proto), GraphQL root fields, literal queue/topic publish/consume (inferred, needs a broker lib in the file)
 - c18: screen-space label collision avoidance (bigger labels win, overlapped fade); legend already scrolls
+- c19: guided tour (src/tour.ts), caption panel with back/next, key U

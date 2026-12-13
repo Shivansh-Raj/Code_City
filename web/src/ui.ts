@@ -15,6 +15,7 @@ export interface UiCtx {
   setFilter: (f: Filter) => void;
   setColorMode: (m: ColorMode) => void;
   tour: () => void;
+  guide: () => void;
 }
 export type ColorMode = "zone" | "owner" | "churn" | "language" | "structure" | "hotspot" | "changed";
 export interface Filter { lang: string; risk: "all" | "watch" | "high"; recent: number; author: string }

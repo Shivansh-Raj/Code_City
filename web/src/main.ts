@@ -8,6 +8,7 @@ import { EXT_COLORS, SERVICE_HUES, nodeColor, zoneColors, riskPalette, setColorB
 import { makeBuildingMaterial, windowGrid } from "./buildingMaterial";
 import { makeComposer, makeMotes, makeSky } from "./effects";
 import { buildConnections } from "./roads";
+import { buildTour } from "../../src/tour";
 import { makeBeacons, makeDamage, type Beacon, type Emitter } from "./damage";
 import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, initSecrets, initInfra, initEnv, initData, initQuality, initPeople, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
 
@@ -361,6 +362,14 @@ function buildCity(graph: Graph, layout: Layout) {
     },
     setFilter: (f) => { filter = f; placeBuildings(); rebuildFx(); },
     setColorMode: (m) => { colorMode = m; placeBuildings(); rebuildFx(); drawMap(); },
+    guide: () => {
+      const stops = buildTour(graph); const cap = $("tourcap");
+      if (!stops.length) { cap.style.display = "none"; return; }
+      let i = 0;
+      const show = () => { const st = stops[i]; cap.style.display = "block"; cap.innerHTML = `<div class="k">stop ${i + 1} of ${stops.length}</div><b>${st.title}</b><div style="margin:4px 0 8px">${st.text.replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</div><button id="tprev" ${i ? "" : "disabled"}>◀ back</button> <button id="tnext">${i === stops.length - 1 ? "finish" : "next ▶"}</button> <button id="tstop">✕</button>`; ctx.go(st.id);
+        $("tprev").onclick = () => { i--; show(); }; $("tnext").onclick = () => { if (i >= stops.length - 1) cap.style.display = "none"; else { i++; show(); } }; $("tstop").onclick = () => { cap.style.display = "none"; }; };
+      show();
+    },
     tour: () => {
       const ids = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 10).map((n) => n.id);
       let i = 0; const step = () => { if (i >= ids.length || tourStop) return; ctx.go(ids[i++]); setTimeout(step, 4200); };
@@ -392,6 +401,7 @@ function buildCity(graph: Graph, layout: Layout) {
   $("hud").innerHTML = `<h1>${m.repo.toUpperCase()} <span id="live" title="live update stream"></span></h1><div class="sub" id="hudstats"></div>
     <button id="viewtoggle" style="margin:4px 0 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer"></button>
     <button id="ttbtn" title="scrub through the repo's git history" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">⏱ time travel</button>
+    <button id="guide" title="step through the notable findings of this repo" style="margin:0 0 6px 0;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">🧭 guided tour</button>
     <button id="shot" title="save the current view as a PNG" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">📷 save PNG</button>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
@@ -403,6 +413,7 @@ function buildCity(graph: Graph, layout: Layout) {
   };
   renderStats();
   // screenshot: render, then read the canvas in the same task (the drawing buffer is cleared after compositing)
+  $("guide").onclick = () => ctx.guide();
   $("shot").onclick = () => {
     if (bloomOn) composer.render(); else renderer.render(scene, camera);
     canvas.toBlob((b) => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${graph.meta.repo}-city.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/png");
@@ -463,7 +474,7 @@ function buildCity(graph: Graph, layout: Layout) {
 
   // ---- keyboard shortcuts + help ----------------------------------------------------------------------------
   const help = document.createElement("div"); help.id = "help"; help.className = "panel"; help.style.display = "none";
-  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
+  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>U</b> guided tour · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
   document.body.appendChild(help); help.onclick = () => (help.style.display = "none");
   const home = { p: camera.position.clone(), t: controls.target.clone() };
   const modes: ColorMode[] = ["zone", "owner", "churn", "language", "structure", "hotspot", "changed"];
@@ -483,6 +494,7 @@ function buildCity(graph: Graph, layout: Layout) {
     else if (k === "g") toggleBox("l-gates");
     else if (k === "m") toggleBox("l-calm");
     else if (k === "t") document.getElementById("ttbtn")?.click();
+    else if (k === "u") ctx.guide();
     else if (k === "c") { modeIdx = (modeIdx + 1) % modes.length; ctx.setColorMode(modes[modeIdx]); const sel = document.getElementById("f-color") as HTMLSelectElement | null; if (sel) sel.value = modes[modeIdx]; toast(`color: ${modes[modeIdx]}`); }
   });
   setTimeout(() => { if (!localStorage.getItem("cc:hint")) { toast("press <b>?</b> for keyboard shortcuts"); try { localStorage.setItem("cc:hint", "1"); } catch { /* ignore */ } } }, 2500);
