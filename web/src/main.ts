@@ -325,7 +325,15 @@ function buildCity(graph: Graph, layout: Layout) {
     conn.groups.roadsProduct.visible = layerVis.roads; conn.groups.roadsTests.visible = layerVis.tests; conn.groups.roadsAux.visible = layerVis.aux;
     conn.groups.bridgesPrimary.visible = layerVis.bridges; conn.groups.bridgesStdlib.visible = layerVis.std; conn.island.visible = layerVis.island;
   };
-  const addConn = () => { scene.add(conn.island, ...Object.values(conn.groups)); applyLayerVis(); };
+  let focusId: string | null = null;
+  /** Roads and bridges of the selected building / district / package light up with count labels; the rest of the wiring stays faint. */
+  const applyFocus = () => {
+    if (!focusId) { conn.focus(null); return; }
+    const ids = new Set<string>([focusId]);
+    for (let n: GraphNode | undefined = nodeById.get(focusId); n; n = n.parent ? nodeById.get(n.parent) : undefined) { ids.add(n.id); if (n.service) ids.add(n.service); }
+    conn.focus(ids);
+  };
+  const addConn = () => { scene.add(conn.island, ...Object.values(conn.groups)); applyLayerVis(); applyFocus(); };
   const rebuildConn = () => { scene.remove(conn.island, ...Object.values(conn.groups)); disposeGroup(conn.island); for (const g of Object.values(conn.groups)) disposeGroup(g); conn = buildConnections(graph, layout, uTime); addConn(); };
   addConn();
 
@@ -400,7 +408,7 @@ function buildCity(graph: Graph, layout: Layout) {
     graph, layout, nodeById, tracer,
     go: (id) => { const r = resolve(id); if (r) flyTo(new THREE.Vector3(r.x, r.y, r.z), r.dist); ctx.select(id); },
     select: (id) => {
-      selected = id; renderDetail(ctx, id);
+      selected = id; focusId = id; applyFocus(); renderDetail(ctx, id);
       $("sr").textContent = id ? $("detail").innerText.replace(/\s+/g, " ").slice(0, 420) : "selection cleared";
       const r = id ? resolve(id) : null;
       if (!r) { selLines.visible = false; return; }

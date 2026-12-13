@@ -136,3 +136,5 @@ Cycle 67 (REQUEST TRACE step 1: Python call graph from ast calls + import bindin
 Cycle 68 (REQUEST TRACE step 2: Trace tab + 3D player. Entry list, play/pause/step/speed, hop breadcrumb, hop list with file:line, solid cyan exact / dashed violet inferred / dashed '?' unknown / island-bound external arcs, pulse + landing ring, everything else dims, roads and bridges hidden while tracing, Space toggles; src/trace.ts expandTrace (depth 10, 150 hops, repeats not re-walked); browser test; 108 green; screenshots c68) DONE. Cycle 69 = trace polish + other languages.
 
 Cycle 69 (A6: Top-10 riskiest open by default when the window is tall enough, state sticks; visible 'risk heat' button in the HUD toggling the heat layer; screenshot c69) DONE. Cycle 70 = A2 selection-based arcs.
+
+Cycle 70 (A2: roads and bridges are faint in the overview (0.4x opacity, half-strength particles); selecting a building/district/package lights its connections (1.9x) with import/use count labels on the 10 strongest and fades the rest to 8%; screenshots c70a/c70b) DONE. Cycle 71 = A4 side panel redesign.
