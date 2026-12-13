@@ -22,3 +22,4 @@
 - c35: Infra tab: compose service with build context navigates to that directory (src/infraTarget.ts)
 - c36: 20k-file stress: fixed client stack overflow; 60 FPS at 20k buildings
 - c37: /api/graph trims function nodes per file above 60k nodes (src/payload.ts); synthetic uniform 9 fn/file only drops 78->~55 MB, real repos vary; risk payload per file (~480 B) is the next target
+- c38: refreshed docs/img (overview, street, API tab, hotspot) at 2x on the real GPU

@@ -40,6 +40,8 @@ Interaction: click a building for the detail panel, `/` to search (fly-to), laye
 
 ![detail](docs/img/detail-go_pra_engine_parse_py.png)
 ![heat](docs/img/heat-overview.png)
+![insight tabs](docs/img/tabs-api.png)
+![hotspot color mode](docs/img/hotspot.png)
 
 ## Risk formula
 
