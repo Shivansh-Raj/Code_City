@@ -40,27 +40,29 @@ const SERVERISH = /BaseHTTPRequestHandler|http\.server|HTTPServer|FastAPI|Flask\
 const CALLISH = /\b(?:requests|httpx|session|client|aiohttp|urllib\.request|urlopen|Request)\b|\bfetch\(|\baxios\b|\bhttp\.(?:Get|Post|NewRequest)\b|\.(?:get|post|put|delete|patch)\(/;
 const IGNORE_HOST = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|(?:[\w-]+\.)*example\.(?:com|org|net)|[\w.-]*\.example|\{.*\}|.*\.invalid)$|w3\.org$|openxmlformats\.org$|schemas\.|purl\.org$|xmlsoap\.org$|python\.org$|json-schema\.org$/;
 
+const ROUTE_TABLE_RE = new RegExp(`\\(\\s*["'](${METHODS})["']\\s*,\\s*["'](/[^"']*)["']\\s*\\)`, "g"); // compiled once, not per line
 export function scanApi(text: string, rel: string, lang: string | null): Endpoint[] {
   const out: Endpoint[] = [];
   const serverish = SERVERISH.test(text);
-  const push = (e: Omit<Endpoint, "file">) => { if (out.length < 400) out.push({ file: rel, ...e }); };
+  const push = (e: Omit<Endpoint, "file">) => { if (out.length < 400) out.push({ file: rel, ...e, text: redact(e.text) }); }; // redact only what is kept: it is the costly part
   if (/\.(proto|graphql|gql)$/.test(rel)) { scanSchemaFiles(text, rel, push); return out; }
   const brokerish = BROKERISH.test(text);
+  const hasUrlpatterns = text.includes("urlpatterns"); // once per file, not per line
   const lines = text.split(/\r?\n/);
   const isPy = lang === "python", isJs = lang === "javascript" || lang === "typescript";
   if (isPy && /(^|\/)__main__\.py$/.test(rel)) push({ dir: "in", kind: "cli", method: "main", path: "python -m " + rel.replace(/\/__main__\.py$/, "").replace(/\//g, "."), line: 1, via: "__main__.py", confidence: "detected", text: "__main__.py" });
   lines.forEach((raw, i) => {
     const l = raw.trim(), line = i + 1;
     if (!l || l.startsWith("#") || l.startsWith("//") || l.startsWith("*")) return;
-    const t = redact(l.slice(0, 110));
+    const t = l.slice(0, 110);
     let m: RegExpExecArray | null;
     // ---- inbound ------------------------------------------------------------------------
     if (isPy) {
       if ((m = /^@\w+(?:\.\w+)*\.(get|post|put|delete|patch|head|options)\(\s*f?["']([^"']+)["']/.exec(l))) push({ dir: "in", kind: "http", method: m[1].toUpperCase(), path: m[2], line, via: "decorator", confidence: "detected", text: t });
       else if ((m = /^@\w+(?:\.\w+)*\.route\(\s*f?["']([^"']+)["'](.*)/.exec(l))) { const ms = /methods\s*=\s*\[([^\]]*)\]/.exec(m[2]); for (const mm of (ms ? [...ms[1].matchAll(/["'](\w+)["']/g)].map((x) => x[1].toUpperCase()) : ["GET"])) push({ dir: "in", kind: "http", method: mm, path: m[1], line, via: "route decorator", confidence: "detected", text: t }); }
       else if ((m = /^@\w+(?:\.\w+)*\.websocket\(\s*["']([^"']+)["']/.exec(l))) push({ dir: "in", kind: "ws", method: "WS", path: m[1], line, via: "websocket decorator", confidence: "detected", text: t });
-      else if (/urlpatterns/.test(text) && (m = /^(?:re_)?path\(\s*r?["']([^"']*)["']\s*,/.exec(l))) push({ dir: "in", kind: "http", method: "ANY", path: "/" + m[1].replace(/^\//, ""), line, via: "django urlpatterns", confidence: "detected", text: t });
-      for (const r of l.matchAll(new RegExp(`\\(\\s*["'](${METHODS})["']\\s*,\\s*["'](/[^"']*)["']\\s*\\)`, "g"))) push({ dir: "in", kind: "http", method: r[1], path: r[2], line, via: "route-table literal", confidence: serverish ? "detected" : "inferred", text: t });
+      else if (hasUrlpatterns && (m = /^(?:re_)?path\(\s*r?["']([^"']*)["']\s*,/.exec(l))) push({ dir: "in", kind: "http", method: "ANY", path: "/" + m[1].replace(/^\//, ""), line, via: "django urlpatterns", confidence: "detected", text: t });
+      for (const r of l.matchAll(ROUTE_TABLE_RE)) push({ dir: "in", kind: "http", method: r[1], path: r[2], line, via: "route-table literal", confidence: serverish ? "detected" : "inferred", text: t });
       if (/^\s*(?:schedule\.every\(|[\w.]*scheduler\.add_job\(|@\w+\.(?:scheduled_job|periodic_task)\b|@(?:celery_)?app\.task\b|crontab\()/.test(raw)) push({ dir: "in", kind: "cron", method: "job", path: t, line, via: "scheduler call", confidence: "detected", text: t });
       if ((m = /\b(?:sub|subs|subparsers|\w+s)\.add_parser\(\s*["']([\w-]+)["']/.exec(l)) || (m = /\badd_parser\(\s*["']([\w-]+)["']/.exec(l))) push({ dir: "in", kind: "cli", method: "cmd", path: m[1], line, via: "argparse subcommand", confidence: "detected", text: t });
       if (/^if\s+__name__\s*==\s*["']__main__["']/.test(l)) push({ dir: "in", kind: "cli", method: "main", path: "python " + rel, line, via: "__main__ guard", confidence: "detected", text: t });

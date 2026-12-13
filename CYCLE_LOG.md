@@ -48,3 +48,4 @@
 - c61: HUD file-imports count.
 - c62: decorated functions excluded from dead names.
 - c63: methods excluded from dead names for Python.
+- c64: api.ts quadratic fix.

@@ -124,3 +124,5 @@ Cycle 61 (HUD shows district roads and file-import count separately; flat repos 
 Cycle 62 (Python decorated functions are never reported as unreferenced names; pyast emits decorated, metrics.decorated; test added; recall-agent dead count unchanged at 7; 100 green) DONE. Cycle 63 = open.
 
 Cycle 63 (Python class methods are no longer listed as dead names, like other languages; recall-agent 7 -> 2 real top-level candidates, stdlib http 27 -> 1; README + test; 100 green) DONE. Cycle 64 = open.
+
+Cycle 64 (REAL PERF BUG: scanApi tested the whole file for 'urlpatterns' on every line = quadratic; stdlib Lib/test analysis 35 s -> 12 s; regression test; 101 green) DONE. Cycle 65 = open.

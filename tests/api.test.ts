@@ -65,3 +65,12 @@ describe("queues, gRPC and GraphQL", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("scanApi cost", () => {
+  it("stays linear on a large file that mentions urlpatterns", () => {
+    const text = "urlpatterns = []\n" + "x = compute(a, b)  # plain code line\n".repeat(30_000);
+    const t = Date.now();
+    scanApi(text, "big.py", "python");
+    expect(Date.now() - t).toBeLessThan(2000); // was ~quadratic: a whole-file regex ran once per line
+  });
+});

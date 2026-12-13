@@ -45,3 +45,5 @@ Synthetic 20k files / 182k functions: analysis 23.6 s, 912 MB peak RSS, graph.js
 Live/incremental builds reuse the parsed git log while HEAD is unchanged (was a full `git log --numstat` per update).
 
 c53 recall-agent (real GPU): analysis 4.3 s, load-to-ready 376 ms, 60 FPS, heap 23 MB, placeBuildings 5 ms. No regression after cycles 49-52.
+
+c63b CPython Lib/test (1.6k files): refresh 35.2 s -> 12.0 s. Cause: api.ts ran /urlpatterns/.test(whole file) once per line (quadratic); a 350 KB file cost 1.8 s, now 13 ms. Also hoisted a per-line RegExp compile and moved redact to kept hits only.
