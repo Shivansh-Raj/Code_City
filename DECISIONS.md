@@ -18,3 +18,4 @@
 
 ## Cycle 11: tree-sitter via @vscode/tree-sitter-wasm@0.3.1
 Chose the prebuilt WASM bundle (no native compile, no network at runtime; published 2026-04-07, >14 days old). Anonymous keyword tokens are ignored (named nodes only) to avoid double-counting complexity. Files with syntax errors are marked quality=approximate. Python keeps the stdlib ast path. Imports resolved per language in src/analyzer/imports.ts; unresolved are external, stdlib vs third-party labelled.
+- Lesson: never chain commit after 'vitest | tail' (exit code is tail's). Use set -o pipefail or check output.
