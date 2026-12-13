@@ -5,7 +5,7 @@ import { Config, configHash, loadConfig } from "../config.js";
 import type { Graph, GraphEdge, GraphNode, Issue, Metrics, ZoneRole } from "../types.js";
 import { listFiles } from "./walk.js";
 import { analyzeApprox, langOf } from "./lang.js";
-import { applyGit, readGit } from "./git.js";
+import { applyGit, applyWorktree, readGit, readWorktree } from "./git.js";
 import { applyRisk } from "../risk.js";
 import { RUNTIME_RULES, scanRuntime, type RuntimeHit } from "./runtime.js";
 import { redact, scanSecrets, SECRET_SCAN_FILE, type SecretHit } from "./secrets.js";
@@ -432,6 +432,7 @@ export class RepoAnalyzer {
     graph.meta.deps = analyzeDeps(root, parsed.map((p) => p.rel), uses, zoneOf, firstParty);
   }
   applyGit(graph, readGit(root, cfg.risk.churnWindowDays));
+  applyWorktree(graph, readWorktree(root));
   applyRisk(graph, cfg);
   { const pr = analyzePeople(graph); if (pr) graph.meta.people = pr; }
   return graph;

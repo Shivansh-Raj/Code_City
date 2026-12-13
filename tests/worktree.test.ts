@@ -1,0 +1,24 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { RepoAnalyzer } from "../src/analyzer/analyze.js";
+import { makeRepo, rm } from "./helpers.js";
+
+const git = (cwd: string, ...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...a], { stdio: "ignore" });
+
+describe("uncommitted changes overlay", () => {
+  it("marks modified and new files relative to HEAD, and leaves the index alone", () => {
+    const repo = makeRepo({ "a.py": "x = 1\n", "b.py": "y = 2\n" });
+    try {
+      git(repo, "init", "-q"); git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "init");
+      fs.writeFileSync(path.join(repo, "a.py"), "x = 2\n"); fs.writeFileSync(path.join(repo, "c.py"), "z = 3\n");
+      const idxBefore = fs.statSync(path.join(repo, ".git/index")).mtimeMs;
+      const a = new RepoAnalyzer(repo); a.refresh();
+      const g = a.build(); const m = (id: string) => g.nodes.find((n) => n.id === id)!.metrics.changed;
+      expect(m("a.py")).toBe(1); expect(m("c.py")).toBe(2); expect(m("b.py")).toBeUndefined();
+      expect(g.meta.worktree).toEqual({ modified: 1, added: 1, deleted: 0 });
+      expect(fs.statSync(path.join(repo, ".git/index")).mtimeMs).toBe(idxBefore);
+    } finally { rm(repo); }
+  });
+});

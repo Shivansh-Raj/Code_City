@@ -111,6 +111,7 @@ function buildCity(graph: Graph, layout: Layout) {
       if ((m.fanIn ?? 0) + (m.fanOut ?? 0) >= 12) return "#2ee6d6";
       return n.role === "product" ? "#2a3f6e" : "#222c46";
     }
+    if (colorMode === "changed") return n.metrics.changed === 2 ? "#7dff6b" : n.metrics.changed === 1 ? "#22d3ee" : n.role === "product" ? "#1f2d52" : "#192238";
     if (colorMode === "language") return LANG_COLORS[n.lang ?? ""] ?? "#94a3b8";
     return nodeColor(n, graph, colors);
   };
@@ -429,7 +430,7 @@ function buildCity(graph: Graph, layout: Layout) {
     + m.zones.filter((z) => z.files > 0 && z.role !== "product").map((z) => `<div><i style="background:${colors.get(z.id)}"></i>${z.id} <span style="opacity:.5">${z.role}</span></div>`).join("")
     + `<b style="display:block;margin-top:6px">Outer island</b><div><i style="background:${EXT_COLORS.system}"></i>runtime systems (inferred)</div><div><i style="background:${EXT_COLORS.thirdparty}"></i>third-party packages</div>`
     + `<b style="display:block;margin-top:6px">Risk &amp; damage</b><div><i style="background:var(--watch,#ffa01f)"></i>amber windows = watch</div><div><i style="background:var(--high,#ff2a1a)"></i>red windows, lean, beacon = high</div><div><i style="background:#555c70"></i>dark/flickering windows, smoke, sparks = issues</div>`
-    + `<b style="display:block;margin-top:6px">API surface</b><div><i style="background:#3dffb0"></i>green halo over the roof = exposes HTTP/WS routes</div><b style="display:block;margin-top:6px">Roads and bridges</b><div><i style="background:#ff4fd8"></i>magenta road = files on it import each other in a cycle</div><div><i style="background:#f5f3ff"></i>white package chip = imported but not declared in any manifest</div><b style="display:block;margin-top:6px">Structure color mode</b><div><i style="background:#ff4fd8"></i>import cycle</div><div><i style="background:#9b6bff"></i>duplicated block</div><div><i style="background:#c8d0e0"></i>no static importer</div><div><i style="background:#2ee6d6"></i>hub (fan-in+out ≥ 12)</div><b style="display:block;margin-top:6px">Hotspot color mode</b><div><i style="background:#ff4fd8"></i>frequently changed AND complex</div><b style="display:block;margin-top:6px">Live changes</b><div><i style="background:#5fd4ff"></i>cyan pulse = new / edited file</div><div><i style="background:#ff4030"></i>red pulse + crumble = deleted file</div>`
+    + `<b style="display:block;margin-top:6px">API surface</b><div><i style="background:#3dffb0"></i>green halo over the roof = exposes HTTP/WS routes</div><b style="display:block;margin-top:6px">Roads and bridges</b><div><i style="background:#ff4fd8"></i>magenta road = files on it import each other in a cycle</div><div><i style="background:#f5f3ff"></i>white package chip = imported but not declared in any manifest</div><b style="display:block;margin-top:6px">Structure color mode</b><div><i style="background:#ff4fd8"></i>import cycle</div><div><i style="background:#9b6bff"></i>duplicated block</div><div><i style="background:#c8d0e0"></i>no static importer</div><div><i style="background:#2ee6d6"></i>hub (fan-in+out ≥ 12)</div><b style="display:block;margin-top:6px">Uncommitted changes color mode</b><div><i style="background:#22d3ee"></i>modified vs HEAD</div><div><i style="background:#7dff6b"></i>new / untracked</div><b style="display:block;margin-top:6px">Hotspot color mode</b><div><i style="background:#ff4fd8"></i>frequently changed AND complex</div><b style="display:block;margin-top:6px">Live changes</b><div><i style="background:#5fd4ff"></i>cyan pulse = new / edited file</div><div><i style="background:#ff4030"></i>red pulse + crumble = deleted file</div>`
     + `<div style="opacity:.55;margin-top:4px">${isServiceView ? "building = service (own files)" : "building = file"} · height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
 
   $("hud").appendChild($("filters"));
@@ -465,7 +466,7 @@ function buildCity(graph: Graph, layout: Layout) {
   help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
   document.body.appendChild(help); help.onclick = () => (help.style.display = "none");
   const home = { p: camera.position.clone(), t: controls.target.clone() };
-  const modes: ColorMode[] = ["zone", "owner", "churn", "language", "structure", "hotspot"];
+  const modes: ColorMode[] = ["zone", "owner", "churn", "language", "structure", "hotspot", "changed"];
   let modeIdx = 0;
   const toggleBox = (id: string) => { const el = $<HTMLInputElement>(id); el.checked = !el.checked; el.dispatchEvent(new Event("change")); };
   addEventListener("keydown", (e) => {
@@ -623,7 +624,7 @@ function buildCity(graph: Graph, layout: Layout) {
     for (const l of labels) { const d = l.position.distanceTo(camera.position), s = l.scale.y; (l.material as THREE.SpriteMaterial).opacity = sm(s * 5, s * 12, d) * (1 - sm(260, 520, d)); } // fade near (too big) and far (illegible)
     if (bloomOn) composer.render(); else renderer.render(scene, camera);
   });
-  (window as any).__cityApi = { camera, controls, bounds: world, focus, select: (id: string | null) => ctx.select(id), go: (id: string) => ctx.go(id), filter: (f: Partial<Filter>) => ctx.setFilter({ ...filter, ...f }), color: (m: ColorMode) => ctx.setColorMode(m), layer: (name: keyof typeof api, v: boolean) => api[name](v),
+  (window as any).__cityApi = { setColorMode: (m: ColorMode) => ctx.setColorMode(m), camera, controls, bounds: world, focus, select: (id: string | null) => ctx.select(id), go: (id: string) => ctx.go(id), filter: (f: Partial<Filter>) => ctx.setFilter({ ...filter, ...f }), color: (m: ColorMode) => ctx.setColorMode(m), layer: (name: keyof typeof api, v: boolean) => api[name](v),
     slot: (id: string) => { const s = slotById.get(id); return s ? { curH: s.curH, tgtH: heightOf(s.e), risk: s.risk, tgtRisk: s.tgtRisk, dying: s.dying, flash: s.flash, rect: s.e.rect } : null; }, liveSeq: () => seq };
   return { stats: layout.stats };
 }

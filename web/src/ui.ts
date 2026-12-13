@@ -16,7 +16,7 @@ export interface UiCtx {
   setColorMode: (m: ColorMode) => void;
   tour: () => void;
 }
-export type ColorMode = "zone" | "owner" | "churn" | "language" | "structure" | "hotspot";
+export type ColorMode = "zone" | "owner" | "churn" | "language" | "structure" | "hotspot" | "changed";
 export interface Filter { lang: string; risk: "all" | "watch" | "high"; recent: number; author: string }
 
 /** The editor link: vscode://file/<abs path>:<line>. Opens the file in VS Code (configurable scheme not needed for the local tool). */
@@ -254,7 +254,7 @@ export function initFilters(ctx: UiCtx) {
     <div class="frow">risk ${sel("f-risk", [["all", "all"], ["watch", "watch and above"], ["high", "high and above"]])}</div>
     <div class="frow">changed ${sel("f-recent", [["0", "any time"], ["3", "last 3 days"], ["7", "last 7 days"], ["14", "last 14 days"]])}</div>
     <div class="frow">author ${sel("f-author", [["", "anyone"], ...authors.map((a) => [a, a] as [string, string])])}</div>
-    <div class="frow">color by ${sel("f-color", [["zone", "subsystem / zone"], ["owner", "ownership (top author)"], ["churn", "churn (recent commits)"], ["language", "language"], ["structure", "structure (cycles, duplicates, orphans, hubs)"], ["hotspot", "hotspots (churn × complexity)"]])}</div></details>`;
+    <div class="frow">color by ${sel("f-color", [["zone", "subsystem / zone"], ["owner", "ownership (top author)"], ["churn", "churn (recent commits)"], ["language", "language"], ["structure", "structure (cycles, duplicates, orphans, hubs)"], ["hotspot", "hotspots (churn × complexity)"], ["changed", "uncommitted changes (vs HEAD)"]])}</div></details>`;
   const apply = () => ctx.setFilter({ lang: $<HTMLSelectElement>("f-lang").value, risk: $<HTMLSelectElement>("f-risk").value as Filter["risk"], recent: +$<HTMLSelectElement>("f-recent").value, author: $<HTMLSelectElement>("f-author").value });
   for (const id of ["f-lang", "f-risk", "f-recent", "f-author"]) $(id).onchange = apply;
   $("f-color").onchange = () => ctx.setColorMode($<HTMLSelectElement>("f-color").value as ColorMode);

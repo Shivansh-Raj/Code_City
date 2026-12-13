@@ -43,6 +43,18 @@ export function readGit(root: string, windowDays: number, maxCommits = 20000): G
 }
 
 /** Attach churn/authors to file nodes. Untracked or never-committed files get zeros (they are new work). */
+export function applyWorktree(graph: Graph, wt: Map<string, "modified" | "new" | "deleted"> | null): void {
+  if (!wt) return;
+  let modified = 0, added = 0, deleted = 0;
+  for (const n of graph.nodes) {
+    if (n.kind !== "file") continue;
+    const k = wt.get(n.path); if (!k || k === "deleted") continue;
+    n.metrics.changed = k === "new" ? 2 : 1; if (k === "new") added++; else modified++;
+  }
+  for (const k of wt.values()) if (k === "deleted") deleted++;
+  graph.meta.worktree = { modified, added, deleted };
+}
+
 export function applyGit(graph: Graph, info: GitInfo): void {
   graph.meta.toolReports.git = info.available ? "used" : "none";
   if (info.available) graph.meta.git = { commits: info.commitCount, refTime: info.refTime };
@@ -60,4 +72,21 @@ export function applyGit(graph: Graph, info: GitInfo): void {
       n.owners = [...g.authors].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3).map(([name, commits]) => ({ name, commits }));
     }
   }
+}
+
+/** Uncommitted changes (read-only `git status`, no index refresh): modified / new / deleted files relative to HEAD. */
+export function readWorktree(root: string): Map<string, "modified" | "new" | "deleted"> | null {
+  let out: string;
+  try {
+    out = execFileSync("git", ["--no-optional-locks", "-C", root, "status", "--porcelain=v1", "-z", "-uall"], { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).toString("utf8");
+  } catch { return null; }
+  const res = new Map<string, "modified" | "new" | "deleted">();
+  const parts = out.split("\0");
+  for (let i = 0; i < parts.length; i++) {
+    const e = parts[i]; if (e.length < 4) continue;
+    const x = e[0], y = e[1], file = e.slice(3);
+    if (x === "R" || x === "C") i++; // rename/copy: next field is the source path
+    res.set(file, x === "?" || x === "A" || x === "R" || x === "C" ? "new" : x === "D" || y === "D" ? "deleted" : "modified");
+  }
+  return res;
 }

@@ -28,3 +28,5 @@ Cycle 12 (env inventory) DONE. Cycle 13 = SQL tables/migrations (data flow).
 Cycle 14 (dead function names + very-large-file labels) DONE. Cycle 15 = cycle edges on roads + dependency bridges by declared status.
 
 Cycle 15 (cycle roads + undeclared-package chips) DONE. Cycle 16 = diff view between two commits / changed-since-last-commit overlay.
+
+Cycle 16 (uncommitted-changes color mode) DONE. Cycle 17 = queues/gRPC/GraphQL in API surface.

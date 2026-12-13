@@ -22,3 +22,4 @@
 - [x] Env var / config-key inventory (cycle 12)
 - [x] function-level dead names + god-file label (cycle 14)
 - [x] cycle edges on roads, bridges by declared status (cycle 15)
+- [x] changed-since-last-commit overlay (cycle 16). Still open: diff between two arbitrary commits (timeline slider covers sampled commits)
