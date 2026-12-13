@@ -34,3 +34,4 @@
 - c47: readGit cached per repo by HEAD sha; live edits no longer re-read the full history
 - c48: time-of-day lighting (sky uniforms, fog, ambient) on key N, persisted; building and risk colors unchanged
 - c49: analyzed CPython's asyncio package: flat layout put everything in the (root) zone, which was hard-coded aux, so cycles/hubs/risk rollups were empty. Root is now a normal candidate (>=25% of the largest zone's SLOC). asyncio: 1 cycle, 7 hubs
+- c50: asyncio flat-repo visual check OK. Idea: draw intra-district import roads for single-district repos (backlog).
