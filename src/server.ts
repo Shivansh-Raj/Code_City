@@ -1,3 +1,4 @@
+import { slimGraph } from "./payload.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export async function startServer(city: LiveCity, port = 4173) {
   const app = Fastify({ logger: false });
   const dist = path.resolve(HERE, "../web/dist");
-  app.get("/api/graph", async () => city.graph);
+  app.get("/api/graph", async () => slimGraph(city.graph));
   app.get("/api/layout", async () => city.layout);
   // time travel: computed on first request (analyzes sampled commits in a throwaway clone), then cached
   let timeline: Timeline | null = null, tState: { state: "idle" | "running" | "done" | "error"; done: number; total: number; msg: string } = { state: "idle", done: 0, total: 1, msg: "" };
