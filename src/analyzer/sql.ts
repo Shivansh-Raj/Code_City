@@ -22,6 +22,7 @@ export function scanData(root: string, files: string[]): DataReport | undefined 
     let text: string;
     try { const abs = path.join(root, f); if (fs.statSync(abs).size > 800_000) continue; text = fs.readFileSync(abs, "utf8"); } catch { continue; }
     if (isMigration(f)) migrations.push({ file: f, line: 1 });
+    if (!/\.sql$/.test(f) && !/\b(?:SELECT|INSERT|UPDATE|DELETE|CREATE)\b|__tablename__|db_table|@Table\(/i.test(text)) continue; // cheap pre-check
     const isSql = f.endsWith(".sql");
     const lines = text.split(/\r?\n/);
     lines.forEach((l, i) => {

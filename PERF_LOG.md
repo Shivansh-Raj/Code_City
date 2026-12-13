@@ -34,3 +34,6 @@ Synthetic 5k files: analysis ~8 s -> 10.9 s (identifier counting per file at par
 
 ## 2026-12-13 cycle 27 re-check
 Synthetic 5k files, real GPU (Intel UHD 630/Metal): 60 FPS default, 52.8 FPS low-detail toggle path, placeBuildings 38.8 ms, load-to-ready 1.8 s, heap 87 MB; analysis 11.0 s (all analyzers on).
+
+## 2026-12-13 cycle 30 (analysis speed)
+node_modules/three (1269 files, real JS): 15.0 s -> 6.7 s. Changes: skip minified/generated blobs (avg line > 300 chars, > 50 KB), tree-sitter walk uses cursor getters and skips strings/comments/irrelevant nodes (output identical on 800 files vs the previous walker), cheap pre-checks in env/sql scanners, redact() compiles its regexes once. Synthetic 5k Python: 11.0 s -> 8.7 s.

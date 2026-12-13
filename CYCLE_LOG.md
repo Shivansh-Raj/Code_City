@@ -14,3 +14,4 @@
 - c27: service view now live: reloads after 1.5 s debounce when files change; perf unchanged at 5k (60 FPS)
 - c28: Docs tab (md/rst path mentions -> links, unresolved paths, most documented), detail 'Mentioned in docs'; recall-agent: 25 docs, 720 links, 35 unresolved (planned/stale)
 - c29: static export re-verified via file:// (8 tabs, tour, 0 errors); landmark labels above up to 6 notable roofs (collision-managed)
+- c30: perf on node_modules/three; minified files skipped; tree-sitter walk 2x faster with identical output

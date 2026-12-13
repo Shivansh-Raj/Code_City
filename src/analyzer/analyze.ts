@@ -38,6 +38,12 @@ function git(root: string, args: string[]): string | null {
 }
 
 /** Decide each top-level directory's role. Product = largest non-test, non-aux code dirs. */
+/** Average line length over 300 chars in a big file: a bundle or generated blob, not hand-written source. */
+export function looksMinified(text: string): boolean {
+  let lines = 1; for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) lines++;
+  return text.length / lines > 300;
+}
+
 /** Directory and repo rollups of file metrics (files, bytes, loc, sloc, functions, markers, max complexity). */
 function rollupMetrics(nodes: Map<string, GraphNode>): void {
   // ---- rollups: dirs and repo ----------------------------------------------------------
@@ -176,6 +182,8 @@ export class RepoAnalyzer {
       try {
         if (lang && st.size > cfg.maxFileBytes) {
           p.archive = true; p.lang = null; p.unparsable = `skipped: ${st.size} bytes exceeds maxFileBytes`;
+        } else if (lang && lang !== "python" && st.size > 50_000 && looksMinified(readText())) {
+          p.archive = true; p.lang = null; p.unparsable = "skipped: looks minified or generated (very long lines)"; // vendored bundles are not the project's own code
         } else if (lang === "python" && this.pyAvailable && py) {
           const f = py.files.get(abs);
           if (f) {

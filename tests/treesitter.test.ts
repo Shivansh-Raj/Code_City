@@ -50,3 +50,11 @@ describe("tree-sitter analysis", () => {
     } finally { rm(repo); }
   });
 });
+
+describe("minified detection", () => {
+  it("flags very long average lines only", async () => {
+    const { looksMinified } = await import("../src/analyzer/analyze.js");
+    expect(looksMinified("a".repeat(5000))).toBe(true);
+    expect(looksMinified("let x = 1;\n".repeat(500))).toBe(false);
+  });
+});

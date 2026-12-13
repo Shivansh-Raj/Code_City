@@ -55,6 +55,12 @@ const DECISION_TYPES = new Set([
   "catch_clause", "except_clause", "rescue", "conditional_expression", "ternary_expression", "ternary",
 ]);
 const BOOL_OPS = new Set(["&&", "||", "??", "and", "or", "&&=", "||=", "??="]);
+const OPAQUE = new Set(["comment", "line_comment", "block_comment", "string", "string_literal", "string_fragment", "string_content", "interpreted_string_literal", "raw_string_literal", "regex", "regex_pattern", "template_string_fragment", "char_literal", "character_literal", "number", "integer", "float", "number_literal", "integer_literal", "float_literal"]);
+/** node types the walker records something for; every other named node is skipped without creating a Node object */
+const INTERESTING = new Set([...DECISION_TYPES, "binary_expression", "binary", "boolean_operator", "logical_expression",
+  "class_declaration", "class_definition", "class", "struct_item", "struct_specifier", "interface_declaration", "impl_item", "trait_item", "enum_declaration", "type_declaration", "class_specifier",
+  "import_statement", "import_declaration", "import_spec", "use_declaration", "using_directive", "preproc_include", "namespace_use_declaration", "export_statement",
+  "call_expression", "call", "command", "include_expression", "require_expression"]);
 const NAME_FIELDS = ["name", "declarator"];
 
 interface Fn { name: string; qualname: string; line: number; endLine: number; complexity: number }
@@ -94,11 +100,14 @@ export function analyzeTree(text: string, lang: string, rel: string): (ApproxRes
     let descended = false;
     // iterative pre/post-order walk
     for (;;) {
-      const node = cursor.currentNode, t = node.type;
+      const t = cursor.nodeType; // cursor getters avoid marshalling a Node object across the WASM boundary for every visited node
       if (!descended) {
-        if (!node.isNamed) { /* keyword/punctuation tokens share names with statements (e.g. `if`): ignore them */ }
-        else if (FUNCTION_TYPES.has(t)) stack.push({ name: nameOf(node), qualname: "", line: node.startPosition.row + 1, endLine: node.endPosition.row + 1, complexity: 1 });
+        if (!cursor.nodeIsNamed) { /* keyword/punctuation tokens share names with statements (e.g. `if`): ignore them */ }
+        else if (FUNCTION_TYPES.has(t)) { const node = cursor.currentNode; stack.push({ name: nameOf(node), qualname: "", line: node.startPosition.row + 1, endLine: node.endPosition.row + 1, complexity: 1 }); }
+        else if (OPAQUE.has(t)) { descended = true; /* strings and comments hold no code: do not walk their children */ }
+        else if (!INTERESTING.has(t)) { /* nothing to record for this node type */ }
         else {
+          const node = cursor.currentNode;
           const top = stack.length ? stack[stack.length - 1] : null;
           if (top) {
             if (DECISION_TYPES.has(t)) top.complexity++;
@@ -123,11 +132,11 @@ export function analyzeTree(text: string, lang: string, rel: string): (ApproxRes
             }
           }
         }
-        if (cursor.gotoFirstChild()) continue;
+        if (!descended && cursor.gotoFirstChild()) continue;
         descended = true;
       }
       // leaving a node (post-order)
-      if (cursor.currentNode.isNamed && FUNCTION_TYPES.has(cursor.currentNode.type)) { const f = stack.pop(); if (f) functions.push(f); }
+      if (cursor.nodeIsNamed && FUNCTION_TYPES.has(t)) { const f = stack.pop(); if (f) functions.push(f); }
       if (cursor.gotoNextSibling()) { descended = false; continue; }
       if (!cursor.gotoParent()) break;
       descended = true;

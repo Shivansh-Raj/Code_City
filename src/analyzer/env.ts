@@ -37,6 +37,7 @@ export function scanEnv(root: string, files: string[]): EnvVar[] {
     if (!code && !env && !comp && !dock) continue;
     let text: string;
     try { const abs = path.join(root, f); if (fs.statSync(abs).size > 600_000) continue; text = fs.readFileSync(abs, "utf8"); } catch { continue; }
+    if (code && !/environ|getenv|Getenv|LookupEnv|process\.env|import\.meta\.env|env::var|System\.getenv|\bENV\b/.test(text)) continue; // cheap pre-check: most files never touch the environment
     const lines = text.split(/\r?\n/);
     if (code) {
       lines.forEach((l, i) => { if (l.length > 2000) return; for (const re of READ_RES) { re.lastIndex = 0; for (const m of l.matchAll(re)) if (!NOISE.has(m[1])) add(get(m[1]).reads, f, i + 1); } });

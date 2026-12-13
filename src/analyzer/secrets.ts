@@ -43,10 +43,13 @@ export function scanSecrets(text: string): SecretHit[] {
 }
 
 /** Mask anything secret-looking in a snippet before it is stored as evidence. */
+let PATTERNS_G: RegExp[] | null = null, GENERIC_G: RegExp | null = null; // compiled once: redact() runs on every scanned line
 export function redact(snippet: string): string {
+  PATTERNS_G ??= PATTERNS.map((p) => new RegExp(p.re.source, "g"));
+  GENERIC_G ??= new RegExp(GENERIC.source, "gi");
   let out = snippet;
-  for (const p of PATTERNS) out = out.replace(new RegExp(p.re.source, "g"), "«redacted»");
-  out = out.replace(new RegExp(GENERIC.source, "gi"), (m, pre, q, v) => (looksReal(v) ? `${pre}${q}«redacted»${q}` : m));
+  for (const re of PATTERNS_G) out = out.replace(re, "«redacted»");
+  out = out.replace(GENERIC_G, (m, pre, q, v) => (looksReal(v) ? `${pre}${q}«redacted»${q}` : m));
   return out;
 }
 
