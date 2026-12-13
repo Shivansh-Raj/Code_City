@@ -118,3 +118,5 @@ Cycle 58 (isTestFile edge-case test: lookalikes like latest.py/contest/ are not 
 Cycle 59 (test-file conventions for Ruby *_spec.rb/_test.rb and Java/Kotlin/C#/PHP *Test(s)/IT classes; lookalikes Latest/Contest excluded; 100 green) DONE. Cycle 60 = open.
 
 Cycle 60 (README documents test-file detection rules) DONE. Cycle 61 = open.
+
+Cycle 61 (HUD shows district roads and file-import count separately; flat repos no longer look import-free) DONE. Cycle 62 = open.
