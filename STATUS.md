@@ -86,3 +86,5 @@ Cycle 42 (git hardening: analyzed repo's .git/config can no longer execute progr
 Cycle 43 (symlinks never followed) DONE. Cycle 44 = open.
 
 Cycle 44 (ReDoS probe clean; docs/FINAL_REPORT.md written for the wake-up report) DONE. Cycle 45 = open.
+
+Cycle 45 (keyboard walk through riskiest files: ] and [) DONE. Cycle 46 = open.

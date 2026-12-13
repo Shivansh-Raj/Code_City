@@ -29,3 +29,4 @@
 - c42: HARD-RULE audit: plain `git status` runs core.fsmonitor from the analyzed repo's config (proved with a marker script). All git calls now use src/gitsafe.ts overrides + scrubbed env; regression test
 - c43: HARD-RULE audit: git-tracked symlink to /etc/passwd was analyzed as a repo file (sloc=132); symlinks are now skipped, tested
 - c44: pathological-line probe of all scanners (no slowdown); wrote docs/FINAL_REPORT.md
+- c45: ] / [ step selection through the 50 riskiest product files (keyboard path to buildings), tested

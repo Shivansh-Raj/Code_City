@@ -499,7 +499,7 @@ function buildCity(graph: Graph, layout: Layout) {
 
   // ---- keyboard shortcuts + help ----------------------------------------------------------------------------
   const help = document.createElement("div"); help.id = "help"; help.className = "panel"; help.style.display = "none";
-  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>K</b> high contrast · <b>U</b> guided tour · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
+  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>]</b> / <b>[</b> next / previous risky file · <b>K</b> high contrast · <b>U</b> guided tour · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
   document.body.appendChild(help); help.onclick = () => (help.style.display = "none");
   const home = { p: camera.position.clone(), t: controls.target.clone() };
   const modes: ColorMode[] = ["zone", "owner", "churn", "language", "structure", "hotspot", "changed"];
@@ -519,6 +519,11 @@ function buildCity(graph: Graph, layout: Layout) {
     else if (k === "g") toggleBox("l-gates");
     else if (k === "m") toggleBox("l-calm");
     else if (k === "t") document.getElementById("ttbtn")?.click();
+    else if (k === "]" || k === "[") {
+      // keyboard walk through the riskiest product files (a text path to every important building)
+      const order = graph.nodes.filter((n) => n.kind === "file" && !n.archive && n.role === "product" && n.risk).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 50).map((n) => n.id);
+      if (order.length) { const at = selected ? order.indexOf(selected) : -1; ctx.go(order[(at + (k === "]" ? 1 : -1) + order.length) % order.length]); }
+    }
     else if (k === "u") ctx.guide();
     else if (k === "k") { const c = $<HTMLInputElement>("l-hc"); c.checked = !c.checked; c.dispatchEvent(new Event("change")); }
     else if (k === "c") { modeIdx = (modeIdx + 1) % modes.length; ctx.setColorMode(modes[modeIdx]); const sel = document.getElementById("f-color") as HTMLSelectElement | null; if (sel) sel.value = modes[modeIdx]; toast(`color: ${modes[modeIdx]}`); }
