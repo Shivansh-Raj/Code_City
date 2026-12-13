@@ -24,7 +24,7 @@ import { analyzeDeps, type ExternalUse } from "./deps.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
 export const ANALYZER_VERSION = "0.1.0";
-const ROOT_TEST_RE = /(^|\/)(test_[^/]*\.py|[^/]*_test\.(py|go)|[^/]*\.(test|spec)\.[jt]sx?|conftest\.py)$/;
+const ROOT_TEST_RE = /(^|\/)(test_[^/]*\.py|[^/]*_test\.(py|go)|[^/]*\.(test|spec)\.[jt]sx?|conftest\.py|[^/]*_(spec|test)\.rb|[A-Z][A-Za-z0-9]*(Test|Tests|IT)\.(java|kt|cs|php))$/;
 /** A test file inside product code: under a tests/ directory, or named like one. */
 export const isTestFile = (rel: string): boolean => ROOT_TEST_RE.test(rel) || rel.split("/").slice(0, -1).some((seg) => TEST_DIR_RE.test(seg));
 const TEST_DIR_RE = /^(tests?|__tests__|specs?|e2e)$/i;

@@ -172,7 +172,7 @@ describe("flat repo root tests", () => {
 
 describe("isTestFile", () => {
   it("matches test naming conventions and not lookalikes", () => {
-    for (const p of ["test_a.py", "pkg/a_test.go", "pkg/tests/x.py", "src/__tests__/a.ts", "a/b.spec.tsx", "conftest.py", "web/x.test.js"]) expect(isTestFile(p), p).toBe(true);
-    for (const p of ["latest.py", "pkg/attest.py", "contest/a.py", "src/protest.ts", "pkg/testing_utils.py", "a/b.spectrum.ts"]) expect(isTestFile(p), p).toBe(false);
+    for (const p of ["test_a.py", "pkg/a_test.go", "pkg/tests/x.py", "src/__tests__/a.ts", "a/b.spec.tsx", "conftest.py", "web/x.test.js", "a/user_spec.rb", "src/FooTest.java", "App/BarTests.cs"]) expect(isTestFile(p), p).toBe(true);
+    for (const p of ["latest.py", "pkg/attest.py", "contest/a.py", "src/protest.ts", "pkg/testing_utils.py", "a/b.spectrum.ts", "src/Latest.java", "a/Contest.cs"]) expect(isTestFile(p), p).toBe(false);
   });
 });

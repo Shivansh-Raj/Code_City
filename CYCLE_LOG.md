@@ -43,3 +43,4 @@
 - c56: detectServices ignores test files.
 - c57: audit only, no code change.
 - c58: isTestFile tests.
+- c59: more test naming conventions.
