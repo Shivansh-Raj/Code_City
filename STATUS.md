@@ -62,3 +62,5 @@ Cycle 30 (analysis speed on real JS: 15 s -> 6.7 s) DONE. Cycle 31 = try other n
 Cycle 31 (dead-name precision on libraries: skip exported + class members) DONE. Cycle 32 = visual review of three.js city.
 
 Cycle 32 (label sizes scale with city span; three.js city reviewed) DONE. Cycle 33 = open.
+
+Cycle 33 (secret false positives on real libs: CONSTANT_CASE/snake_case/urn values) DONE. Cycle 34 = open.

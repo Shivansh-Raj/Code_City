@@ -15,6 +15,10 @@ describe("secret scanning", () => {
     expect(JSON.stringify(hits)).not.toContain(fakeAws); expect(JSON.stringify(hits)).not.toContain("Zx9");
   });
 
+  it("ignores constant-case, snake_case and urn: identifiers assigned to secret-named keys", () => {
+    const src = ["secret = 'SHOULD_BE_STRIPPED'", "token = 'some_snake_case_value'", "lock_token = 'urn:uuid:abcd'", "  secret: 'SHOULD_NOT_APPEAR'"].join("\n");
+    expect(scanSecrets(src)).toEqual([]);
+  });
   it("redacts evidence text; graph carries no secret value anywhere and the file becomes high risk", () => {
     expect(redact(`k = "${fakeAws}" # use`)).not.toContain(fakeAws);
     expect(redact('db_password = "Zx9!qL2#vB7$mN4pR8"')).toBe('db_password = "«redacted»"');

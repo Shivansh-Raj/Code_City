@@ -24,7 +24,7 @@ function entropy(s: string): number {
   let h = 0; for (const n of f.values()) { const p = n / s.length; h -= p * Math.log2(p); }
   return h;
 }
-const NOT_A_CREDENTIAL = /^(?:[a-z]+:\/\/|[/~]|\.{1,2}\/)|^[A-Za-z]+(?:-[A-Za-z0-9]+)+$/; // URLs, filesystem paths, hyphenated lowercase words
+const NOT_A_CREDENTIAL = /^(?:[a-z]+:\/\/|[/~]|\.{1,2}\/)|^[A-Za-z]+(?:-[A-Za-z0-9]+)+$|^urn:|^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$|^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/; // URLs, paths, urn: ids, hyphenated words, CONSTANT_CASE and snake_case identifiers
 const BENIGN_KEY = /(?:url|uri|folder|dir|path|file|name|env|header|endpoint|host|label|field|prefix)$/i;
 const looksReal = (v: string) => !PLACEHOLDER.test(v) && entropy(v) >= 3.2 && !/^(.)\1+$/.test(v);
 
