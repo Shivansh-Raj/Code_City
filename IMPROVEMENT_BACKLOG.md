@@ -30,3 +30,4 @@
 - [x] author alias merging (cycle 21)
 - [~] refactor god functions: analyze.build 120->96, main.ts buildCity untouched (cycle 22)
 - [x] license summary (cycle 23). Outdated/vulnerable: impossible offline; not faked
+- [x] commit-vs-now summary in time travel (cycle 24). Arbitrary A-vs-B commit compare still open

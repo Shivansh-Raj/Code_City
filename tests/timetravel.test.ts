@@ -36,6 +36,7 @@ describe.skipIf(!hasDist)("time travel in the browser", () => {
     await page.waitForFunction(() => (window as any).__timeTravel.index() === 0, null, { timeout: 15000 });
     expect(await page.evaluate(() => (window as any).__city.stats.buildings)).toBe(2);
     expect(await page.textContent("#ttlabel")).toContain("c1");
+    expect(await page.textContent("#ttlabel")).toMatch(/vs now: 2 files added since/);
     await page.waitForFunction(() => (window as any).__cityApi.slot("pkg/a/c.py") === null, null, { timeout: 8000 }); // crumbled away
     await page.click("#ttnow");
     await page.waitForFunction(() => (window as any).__timeTravel.index() === 2, null, { timeout: 15000 });

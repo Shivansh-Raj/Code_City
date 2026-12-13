@@ -44,3 +44,5 @@ Cycle 21 (author alias merging) DONE. Cycle 22 = refactor Code City's own god fu
 Cycle 22 (refactor: computeStructure + rollupMetrics extracted from build(); complexity 120 -> 96) DONE. Cycle 23 = unused declared deps in the city + license summary view.
 
 Cycle 23 (license summary in Deps tab, lockfile-only) DONE. Cycle 24 = Python license/version info from requirements pins? (no: offline) -> instead service-level live updates or diff between two commits.
+
+Cycle 24 (time travel shows net 'vs now' file changes) DONE. Cycle 25 = test on a second kind of repo: build a local multi-service fixture (compose + Go + TS) and review.

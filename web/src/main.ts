@@ -579,7 +579,22 @@ function buildCity(graph: Graph, layout: Layout) {
     let tl: { frames: { sha: string; at: number; author: string; subject: string; files: number }[]; steps: Step[] } | null = null;
     let idx = 0, run = 0, playTimer: ReturnType<typeof setInterval> | null = null;
     const bar = $("tt"), label = $("ttlabel"), slider = $<HTMLInputElement>("ttslider"), playBtn = $("ttplay");
-    const show = (i: number) => { const f = tl!.frames[i]; label.innerHTML = `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${f.author} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>`; slider.value = String(i); };
+    // net file changes between this sample and the present: replay the forward diffs (a file added then removed cancels out)
+    const sinceNow = (i: number) => {
+      const added = new Set<string>(), removed = new Set<string>(), changed = new Set<string>();
+      for (let k = i; k < tl!.steps.length; k++) {
+        const f = tl!.steps[k].fwd.files;
+        for (const x of f.added) { if (removed.has(x)) { removed.delete(x); changed.add(x); } else added.add(x); }
+        for (const x of f.removed) { if (added.has(x)) added.delete(x); else { removed.add(x); changed.delete(x); } }
+        for (const x of f.changed) if (!added.has(x)) changed.add(x);
+      }
+      return { added: added.size, removed: removed.size, changed: changed.size };
+    };
+    const show = (i: number) => {
+      const f = tl!.frames[i], d = i < tl!.frames.length - 1 ? sinceNow(i) : null;
+      label.innerHTML = `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${f.author} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>${d ? `<br><span class="k">vs now: ${d.added} files added since, ${d.changed} changed, ${d.removed} removed</span>` : ""}`;
+      slider.value = String(i);
+    };
     const goto = async (target: number) => {
       const my = ++run; traveling = true;
       while (idx !== target && my === run) {

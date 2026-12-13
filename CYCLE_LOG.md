@@ -8,3 +8,4 @@
 - c21: author alias merging (mailmap-aware %aN, shared email, case/space variants); emails never stored
 - c22: self-refactor of analyze.ts build(): structure + rollups extracted; all tests unchanged and green
 - c23: license counts + copyleft family grouping in Deps tab (src/licenses.ts); only lockfile license text is used
+- c24: time-travel label shows files added/changed/removed between the sampled commit and now (replayed forward diffs)
