@@ -18,3 +18,4 @@
 - c31: reviewed node_modules/three: dead names 142 -> 1 after skipping exported/method/Go-capitalised (library API invisible to name search)
 - c32: three.js city review: district/landmark labels were ~10px in big cities; they now scale with world span; __cityApi.labelInfo() exposed for debugging
 - c33: audited fastify/ws/chokidar/playwright-core/vitest; fixed secret heuristics (identifier-like values), fastify 4 -> 0 false flags, recall-agent still flags its real fixture
+- c34: directories holding infra/schema files (compose, Dockerfile, CI, k8s, terraform, proto) draw a teal always-visible lot with label (archive lots are per-directory aggregates)

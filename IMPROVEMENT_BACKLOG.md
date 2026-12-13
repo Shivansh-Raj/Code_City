@@ -34,3 +34,4 @@
 - [x] test-to-code static links + untested list (cycle 26)
 - [x] docs linked to code (cycle 28)
 - [x] landmarks (cycle 29)
+- [x] infrastructure district (lots) (cycle 34). Compose service-to-service roads still open
