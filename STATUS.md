@@ -32,3 +32,5 @@ Cycle 15 (cycle roads + undeclared-package chips) DONE. Cycle 16 = diff view bet
 Cycle 16 (uncommitted-changes color mode) DONE. Cycle 17 = queues/gRPC/GraphQL in API surface.
 
 Cycle 17 (queues, gRPC, GraphQL in API surface) DONE. Cycle 18 = label collision avoidance + horizon seam polish.
+
+Cycle 18 (label collision avoidance) DONE. Cycle 19 = guided tour (narrated, from measured findings).

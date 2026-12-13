@@ -238,7 +238,7 @@ function buildCity(graph: Graph, layout: Layout) {
     const cx = cv.getContext("2d")!; cx.font = "600 52px -apple-system, Segoe UI, sans-serif"; cx.fillStyle = color; cx.textAlign = "center"; cx.textBaseline = "middle";
     cx.shadowColor = "#000"; cx.shadowBlur = 8; cx.fillText(text, 256, 48);
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
-    spr.scale.set(height * 5.33, height, 1); spr.position.set(x, y0 + height * 0.8 + 1, z); districtGroup.add(spr); labels.push(spr);
+    spr.scale.set(height * 5.33, height, 1); spr.position.set(x, y0 + height * 0.8 + 1, z); spr.userData.chars = text.length; spr.userData.keep = 1; spr.userData.vis = 1; districtGroup.add(spr); labels.push(spr);
   };
   const maxH = (id: string) => { let h = 0; for (const s of slots) { if (s.id === null) continue; const p = s.node.path; if (p.startsWith(id + "/") || p === id) h = Math.max(h, heightOf(s.e)); } return h; };
   const rebuildDistricts = () => {
@@ -621,7 +621,20 @@ function buildCity(graph: Graph, layout: Layout) {
     if (anim) { const k = Math.min(1, (performance.now() - anim.t0) / anim.dur), e = easeInOut(k); camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.s0, anim.s1, e); if (k >= 1) anim = null; }
     stepAnim(dt);
     controls.update(); if ((frame++ & 7) === 0) drawMap();
-    for (const l of labels) { const d = l.position.distanceTo(camera.position), s = l.scale.y; (l.material as THREE.SpriteMaterial).opacity = sm(s * 5, s * 12, d) * (1 - sm(260, 520, d)); } // fade near (too big) and far (illegible)
+    // label collision avoidance: every few frames, bigger labels claim screen space first; overlapped ones fade out
+    if ((frame & 3) === 1 && labels.length) {
+      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, ppu = H / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      const taken: [number, number, number, number][] = [], v = new THREE.Vector3();
+      for (const l of [...labels].sort((a, b) => b.scale.y - a.scale.y)) {
+        const d = l.position.distanceTo(camera.position); v.copy(l.position).project(camera);
+        if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { l.userData.keep = 1; continue; }
+        const w = l.userData.chars * 0.3 * l.scale.y * ppu / d, h = l.scale.y * 0.5 * ppu / d, x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H;
+        const box: [number, number, number, number] = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+        const hit = taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+        l.userData.keep = hit ? 0 : 1; if (!hit) taken.push(box);
+      }
+    }
+    for (const l of labels) { const d = l.position.distanceTo(camera.position), s = l.scale.y; l.userData.vis += (l.userData.keep - l.userData.vis) * 0.2; (l.material as THREE.SpriteMaterial).opacity = sm(s * 5, s * 12, d) * (1 - sm(260, 520, d)) * l.userData.vis; } // fade near (too big), far (illegible) and overlapped
     if (bloomOn) composer.render(); else renderer.render(scene, camera);
   });
   (window as any).__cityApi = { setColorMode: (m: ColorMode) => ctx.setColorMode(m), camera, controls, bounds: world, focus, select: (id: string | null) => ctx.select(id), go: (id: string) => ctx.go(id), filter: (f: Partial<Filter>) => ctx.setFilter({ ...filter, ...f }), color: (m: ColorMode) => ctx.setColorMode(m), layer: (name: keyof typeof api, v: boolean) => api[name](v),

@@ -24,3 +24,4 @@
 - [x] cycle edges on roads, bridges by declared status (cycle 15)
 - [x] changed-since-last-commit overlay (cycle 16). Still open: diff between two arbitrary commits (timeline slider covers sampled commits)
 - [x] queues/gRPC/GraphQL (cycle 17). Schema files only count when their zone has code (else zone role is aux)
+- [x] label collision avoidance (cycle 18). Horizon seam + weather/time-of-day deferred: cosmetic, low value vs accuracy features
