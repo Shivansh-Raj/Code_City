@@ -20,3 +20,4 @@
 - c33: audited fastify/ws/chokidar/playwright-core/vitest; fixed secret heuristics (identifier-like values), fastify 4 -> 0 false flags, recall-agent still flags its real fixture
 - c34: directories holding infra/schema files (compose, Dockerfile, CI, k8s, terraform, proto) draw a teal always-visible lot with label (archive lots are per-directory aggregates)
 - c35: Infra tab: compose service with build context navigates to that directory (src/infraTarget.ts)
+- c36: 20k-file stress: fixed client stack overflow; 60 FPS at 20k buildings

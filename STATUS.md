@@ -68,3 +68,5 @@ Cycle 33 (secret false positives on real libs: CONSTANT_CASE/snake_case/urn valu
 Cycle 34 (infrastructure lots: teal, always visible, labelled) DONE. Cycle 35 = open.
 
 Cycle 35 (compose services jump to their build directory) DONE. Cycle 36 = open.
+
+Cycle 36 (20k-file scale test; spread-overflow crash fixed) DONE. Cycle 37 = open (idea: omit function nodes from graph payload above N to cut 78 MB).

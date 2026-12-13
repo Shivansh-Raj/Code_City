@@ -99,7 +99,7 @@ export function buildConnections(graph: Graph, layout: Layout, uTime: { value: n
   island.add(chips);
 
   // bridges
-  const maxB = Math.max(1, ...W.bridges.map((b) => b.weight));
+  const maxB = W.bridges.reduce((m, b) => Math.max(m, b.weight), 1);
   for (const b of W.bridges) {
     const a = W.anchors[b.from], e = W.external[b.to];
     if (!a || !e) continue;

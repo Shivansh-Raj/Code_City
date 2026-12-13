@@ -37,3 +37,6 @@ Synthetic 5k files, real GPU (Intel UHD 630/Metal): 60 FPS default, 52.8 FPS low
 
 ## 2026-12-13 cycle 30 (analysis speed)
 node_modules/three (1269 files, real JS): 15.0 s -> 6.7 s. Changes: skip minified/generated blobs (avg line > 300 chars, > 50 KB), tree-sitter walk uses cursor getters and skips strings/comments/irrelevant nodes (output identical on 800 files vs the previous walker), cheap pre-checks in env/sql scanners, redact() compiles its regexes once. Synthetic 5k Python: 11.0 s -> 8.7 s.
+
+## 2026-12-13 cycle 36 (20k files)
+Synthetic 20k files / 182k functions: analysis 23.6 s, 912 MB peak RSS, graph.json 78 MB. Found a real bug: client crashed (RangeError, Math.max(...200k nodes)) so the page never became ready; fixed with reduce (also in roads.ts and people.ts). After fix on real GPU: load-to-ready 3.9 s, 60 FPS, placeBuildings 143 ms, heap 290 MB.

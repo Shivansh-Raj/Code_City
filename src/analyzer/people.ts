@@ -11,7 +11,7 @@ export interface PeopleReport {
 export function analyzePeople(g: Graph): PeopleReport | null {
   const files = g.nodes.filter((n) => n.kind === "file" && !n.archive && n.role === "product" && n.metrics.churnTotal !== undefined);
   if (!files.length || !g.meta.git) return null;
-  const maxChurn = Math.max(1, ...files.map((n) => n.metrics.churnTotal ?? 0)), maxCx = Math.max(1, ...files.map((n) => n.metrics.complexity ?? 0));
+  const maxChurn = files.reduce((m, n) => Math.max(m, n.metrics.churnTotal ?? 0), 1), maxCx = files.reduce((m, n) => Math.max(m, n.metrics.complexity ?? 0), 1);
   const byAuthor = new Map<string, { commits: number; filesOwned: number; slocOwned: number }>();
   const keyPerson: PeopleReport["keyPerson"] = [], hotspots: PeopleReport["hotspots"] = [];
   for (const n of files) {

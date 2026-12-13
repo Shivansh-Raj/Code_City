@@ -93,7 +93,7 @@ function buildCity(graph: Graph, layout: Layout) {
   let colorMode: ColorMode = "zone";
   let filter: Filter = { lang: "", risk: "all", recent: 0, author: "" };
   const refTime = () => graph.meta.git?.refTime ?? 0;
-  const maxChurn = () => Math.max(1, ...graph.nodes.map((n) => n.metrics.churn30d ?? 0));
+  const maxChurn = () => graph.nodes.reduce((m, n) => Math.max(m, n.metrics.churn30d ?? 0), 1);
   const passes = (n: GraphNode) => {
     if (filter.lang && n.lang !== filter.lang) return false;
     if (filter.risk !== "all" && (n.risk?.score ?? 0) < graph.meta.risk!.bands[filter.risk]) return false;
