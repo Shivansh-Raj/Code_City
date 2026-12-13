@@ -44,3 +44,4 @@
 - c57: audit only, no code change.
 - c58: isTestFile tests.
 - c59: more test naming conventions.
+- c60: README test-detection note.

@@ -26,7 +26,7 @@ npx code-city export <repo> [--out=city.html]   # one self-contained HTML file (
 | directory / package | district (flat plate, labeled) |
 | file (or service, in service view) | building; height = `1.1·√SLOC` (true LOC in the panel) |
 | functions | windows (lit windows ≈ functions) |
-| tests / scripts / audit | separate zones at reduced scale; excluded from product risk |
+| tests / scripts / audit | separate zones at reduced scale; excluded from product risk. Test files inside product code (a `tests/` dir, `test_*.py`, `*_test.go`, `*.spec.ts`, `*_spec.rb`, `FooTest.java` …) are treated as tests too |
 | non-code files | flat "archive" lots (hidden by default) |
 | infra / schema files (compose, Dockerfile, CI, k8s, terraform, proto) | teal flat lots, always visible, labeled |
 | notable files (riskiest, most imported, first HTTP entry) | small name labels above their roofs |
