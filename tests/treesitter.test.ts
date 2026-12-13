@@ -58,3 +58,17 @@ describe("minified detection", () => {
     expect(looksMinified("let x = 1;\n".repeat(500))).toBe(false);
   });
 });
+
+describe("dead names ignore public API", () => {
+  it("skips exported functions and class methods in TS, flags a private unused one", async () => {
+    const { RepoAnalyzer } = await import("../src/analyzer/analyze.js");
+    const { makeRepo, rm } = await import("./helpers.js");
+    const repo = makeRepo({
+      "pkg/package.json": "{}", "pkg/lib.ts": "export function publicApiThing() { return 1; }\nfunction privateUnusedThing() { return 2; }\nfunction usedHelper() { return 3; }\nexport class Box { unusedMethodName() { return usedHelper(); } }\n",
+    });
+    try {
+      const a = new RepoAnalyzer(repo); a.refresh();
+      expect(a.build().meta.quality!.dead!.map((d) => d.name)).toEqual(["privateUnusedThing"]);
+    } finally { rm(repo); }
+  });
+});

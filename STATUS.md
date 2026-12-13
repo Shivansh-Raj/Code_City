@@ -58,3 +58,5 @@ Cycle 28 (docs-to-code links, unresolved path mentions) DONE. Cycle 29 = static 
 Cycle 29 (static export verified with all tabs + landmark labels for riskiest/most-imported/API-entry files) DONE. Cycle 30 = open.
 
 Cycle 30 (analysis speed on real JS: 15 s -> 6.7 s) DONE. Cycle 31 = try other node_modules packages (TS, Go-free) for correctness review.
+
+Cycle 31 (dead-name precision on libraries: skip exported + class members) DONE. Cycle 32 = visual review of three.js city.

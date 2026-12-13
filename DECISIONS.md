@@ -25,3 +25,6 @@ Extracted computeStructure and rollupMetrics (pure moves). Left nodes/edges asse
 
 ## Cycle 25: zone role rule
 A top-level dir with a package manifest/Dockerfile within 2 levels stays product even if < 25% of the largest zone's SLOC. Why: multi-service repos have small but real services.
+
+## Cycle 31: dead-name scope
+For non-Python languages, exported functions and class members are never reported as unreferenced (public API of a library has callers outside the repo). Python still reports methods since tests/scripts in-repo usually call them.

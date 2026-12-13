@@ -125,7 +125,7 @@ export function detectServices(
 /** One analyzed file; cached between incremental refreshes (keyed by relative path, invalidated by mtime+size). */
 export interface Parsed {
   rel: string; lang: string | null; archive: boolean; bytes: number; mtimeMs: number; loc?: number; sloc?: number;
-  quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>; tree?: { functions: { name: string; qualname: string; line: number; endLine: number; complexity: number }[]; classes: number };
+  quality: "exact" | "approximate" | "none"; py?: PyFile; approx?: ReturnType<typeof analyzeApprox>; tree?: { functions: { exported?: boolean; kind?: string; name: string; qualname: string; line: number; endLine: number; complexity: number }[]; classes: number };
   markers: { line: number; text: string }[]; runtime: RuntimeHit[]; api?: Endpoint[]; secrets?: SecretHit[]; windows?: { h: number; line: number }[]; idents?: Record<string, number>; unparsable?: string;
 }
 
@@ -292,7 +292,7 @@ export class RepoAnalyzer {
         let id = `${p.rel}#${f.qualname}`;
         const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
         nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role: roles.get(top) ?? "aux",
-          lang: p.lang, service: serviceOf(p.rel), quality: p.quality, line: f.line, endLine: f.endLine, metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity } });
+          lang: p.lang, service: serviceOf(p.rel), quality: p.quality, line: f.line, endLine: f.endLine, metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity, ...(f.exported ? { exported: 1 } : {}), ...(f.kind && /^(method_definition|method_declaration|constructor_declaration|method|singleton_method)$/.test(f.kind) ? { method: 1 } : {}) } });
         cSum += f.complexity; cMax = Math.max(cMax, f.complexity);
       }
       m.functions = p.tree.functions.length; m.classes = p.tree.classes;

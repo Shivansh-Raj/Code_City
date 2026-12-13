@@ -55,6 +55,14 @@ const DECISION_TYPES = new Set([
   "catch_clause", "except_clause", "rescue", "conditional_expression", "ternary_expression", "ternary",
 ]);
 const BOOL_OPS = new Set(["&&", "||", "??", "and", "or", "&&=", "||=", "??="]);
+/** Public by language convention: JS/TS `export ...` (up to 3 parents), Go capitalised names. Used so library API is not reported as unreferenced. */
+function isExported(node: any, lang: string): boolean {
+  if (lang === "go") return /^[A-Z]/.test(nameOf(node));
+  if (lang !== "javascript" && lang !== "typescript" && lang !== "tsx") return false;
+  let p = node.parent;
+  for (let i = 0; i < 3 && p; i++, p = p.parent) if (p.type === "export_statement") return true;
+  return false;
+}
 const OPAQUE = new Set(["comment", "line_comment", "block_comment", "string", "string_literal", "string_fragment", "string_content", "interpreted_string_literal", "raw_string_literal", "regex", "regex_pattern", "template_string_fragment", "char_literal", "character_literal", "number", "integer", "float", "number_literal", "integer_literal", "float_literal"]);
 /** node types the walker records something for; every other named node is skipped without creating a Node object */
 const INTERESTING = new Set([...DECISION_TYPES, "binary_expression", "binary", "boolean_operator", "logical_expression",
@@ -63,7 +71,7 @@ const INTERESTING = new Set([...DECISION_TYPES, "binary_expression", "binary", "
   "call_expression", "call", "command", "include_expression", "require_expression"]);
 const NAME_FIELDS = ["name", "declarator"];
 
-interface Fn { name: string; qualname: string; line: number; endLine: number; complexity: number }
+interface Fn { name: string; qualname: string; line: number; endLine: number; complexity: number; kind: string; exported?: boolean }
 
 function nameOf(node: TS): string {
   let n = node.childForFieldName?.("name");
@@ -103,7 +111,7 @@ export function analyzeTree(text: string, lang: string, rel: string): (ApproxRes
       const t = cursor.nodeType; // cursor getters avoid marshalling a Node object across the WASM boundary for every visited node
       if (!descended) {
         if (!cursor.nodeIsNamed) { /* keyword/punctuation tokens share names with statements (e.g. `if`): ignore them */ }
-        else if (FUNCTION_TYPES.has(t)) { const node = cursor.currentNode; stack.push({ name: nameOf(node), qualname: "", line: node.startPosition.row + 1, endLine: node.endPosition.row + 1, complexity: 1 }); }
+        else if (FUNCTION_TYPES.has(t)) { const node = cursor.currentNode; stack.push({ name: nameOf(node), qualname: "", line: node.startPosition.row + 1, endLine: node.endPosition.row + 1, complexity: 1, kind: t, exported: isExported(node, lang) }); }
         else if (OPAQUE.has(t)) { descended = true; /* strings and comments hold no code: do not walk their children */ }
         else if (!INTERESTING.has(t)) { /* nothing to record for this node type */ }
         else {

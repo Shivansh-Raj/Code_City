@@ -20,6 +20,8 @@ export interface Metrics {
   docRefs?: number; // doc files that mention this file by path
   testedBy?: number; // product files: number of test-zone files that import it (static, not coverage)
   changed?: number; // 1 = modified, 2 = new/untracked, relative to HEAD (uncommitted)
+  exported?: number; // function: 1 = exported / public by language convention
+  method?: number; // function: 1 = class member (public API of a library is invisible to a name search)
   dead?: number; // function: 1 = name never referenced elsewhere (static, inferred)
   deadFns?: number; // file: count of such functions
   god?: number; // 1 = file is very large / does too much
