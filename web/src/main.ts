@@ -11,6 +11,7 @@ import { buildConnections } from "./roads";
 import { buildTour } from "../../src/tour";
 import { makeBeacons, makeDamage, type Beacon, type Emitter } from "./damage";
 import { createTracer } from "./tracer";
+import { blastRadius } from "../../src/blast";
 import { initFilters, initMinimap, initSearch, initTop10, initDeps, initApi, initSecrets, initInfra, initEnv, initData, initDocs, initQuality, initPeople, initTrace, renderDetail, type ColorMode, type Filter, type UiCtx } from "./ui";
 
 const OWNER_COLORS = ["#38bdf8", "#34d399", "#c084fc", "#f472b6", "#818cf8", "#2dd4bf", "#a3e635", "#22d3ee"]; // no amber/red: reserved for risk
@@ -392,6 +393,8 @@ function buildCity(graph: Graph, layout: Layout) {
   const selLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: new THREE.Color("#ffffff").multiplyScalar(2.2) })); selLines.visible = false; scene.add(selLines);
   let selected: string | null = null;
   let tourStop = false;
+  let tracerSpot: Set<string> | null = null;
+  const applySpot = () => { spotlight = tracerSpot; conn.groups.roadsProduct.visible = !spotlight && layerVis.roads; conn.groups.bridgesPrimary.visible = !spotlight && layerVis.bridges; placeBuildings(); };
   // ---- request trace: spotlight dims everything but the traced files; the tracer draws the pulse and arcs ----------
   const tracer = createTracer({
     scene, span, calm: () => prefs.calm,
@@ -401,13 +404,22 @@ function buildCity(graph: Graph, layout: Layout) {
       const e = layout.world.external[id];
       return e ? new THREE.Vector3(e.rect.x + e.rect.w / 2, e.h + 0.9, e.rect.z + e.rect.d / 2) : null;
     },
-    setSpotlight: (ids) => { spotlight = ids; conn.groups.roadsProduct.visible = !ids && layerVis.roads; conn.groups.bridgesPrimary.visible = !ids && layerVis.bridges; placeBuildings(); },
+    setSpotlight: (ids) => { tracerSpot = ids; applySpot(); },
     follow: (p) => { const d = p.clone().sub(controls.target).multiplyScalar(0.05); controls.target.add(d); camera.position.add(d); },
   });
+  let blastFor: string | null = null;
+  const setBlast = (id: string | null) => {
+    blastFor = id;
+    if (!id) { if (!tracer.state.total) tracerSpot = null; applySpot(); return; }
+    const b = blastRadius(graph, id);
+    tracerSpot = new Set([id, ...b.direct, ...b.transitive]);
+    applySpot(); toast(`blast radius: <b>${b.direct.length + b.transitive.length}</b> files depend on this one`);
+  };
   const ctx: UiCtx = {
-    graph, layout, nodeById, tracer,
+    graph, layout, nodeById, tracer, blast: setBlast, blastOn: () => blastFor,
     go: (id) => { const r = resolve(id); if (r) flyTo(new THREE.Vector3(r.x, r.y, r.z), r.dist); ctx.select(id); },
     select: (id) => {
+      if (blastFor && id !== blastFor) setBlast(null);
       selected = id; focusId = id; applyFocus(); renderDetail(ctx, id);
       $("sr").textContent = id ? $("detail").innerText.replace(/\s+/g, " ").slice(0, 420) : "selection cleared";
       const r = id ? resolve(id) : null;

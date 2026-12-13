@@ -3,6 +3,7 @@ import { summarizeLicenses } from "../../src/licenses";
 import { summarizeNode } from "../../src/summary";
 import type { Graph, GraphNode, Issue } from "../../src/types";
 import type { Layout } from "../../src/layout/layout";
+import { blastRadius } from "../../src/blast";
 import { expandTrace, nameOf, type Hop } from "../../src/trace";
 import type { Tracer } from "./tracer";
 
@@ -21,6 +22,9 @@ export interface UiCtx {
   tour: () => void;
   guide: () => void;
   tracer?: Tracer;
+  /** spotlight a file and everything that depends on it (null clears); returns nothing */
+  blast?: (id: string | null) => void;
+  blastOn?: () => string | null;
 }
 export type ColorMode = "zone" | "owner" | "churn" | "language" | "structure" | "hotspot" | "changed";
 export interface Filter { lang: string; risk: "all" | "watch" | "high"; recent: number; author: string }
@@ -72,6 +76,10 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
         const tests = [...new Set(inn.filter((e) => ctx.nodeById.get(e.from)?.role === "tests").map((e) => e.from))];
         body += `<h3>Tests (static link)</h3>` + (tests.length ? tests.slice(0, 6).map((t) => `<div>${link(t)}</div>`).join("") + (tests.length > 6 ? `<div class="k">… ${tests.length - 6} more</div>` : "") : `<div class="k">no test file imports this file</div>`) + `<div class="k">import evidence only; this is not coverage</div>`;
       }
+      if (inn.length && !n.archive) {
+        const b = blastRadius(g, n.id), on = ctx.blastOn?.() === n.id;
+        body += `<h3>Blast radius</h3><div>If this file changes, <b>${b.direct.length + b.transitive.length}</b> file${b.direct.length + b.transitive.length === 1 ? "" : "s"} may be affected: ${b.direct.length} directly, ${b.transitive.length} through others (${b.depth} step${b.depth === 1 ? "" : "s"} deep; ${b.product} product, ${b.tests} test${b.tests === 1 ? "" : "s"}${b.other ? `, ${b.other} other` : ""}). <button id="blastbtn" class="mini">${on ? "clear highlight" : "highlight on map"}</button></div><div class="k">static imports only: dynamic imports, plugins and runtime wiring are not visible</div>`;
+      }
       body += `<h3>Imports (${out.length})</h3>` + out.slice(0, 14).map((e) => `<div>${link(e.to, e.to.replace(/^ext:\w+:|^system:/, ""))} <span class="k">${ctx.nodeById.get(e.to)?.extCategory ?? e.kind}${e.confidence === "inferred" ? " · inferred" : ""}</span></div>`).join("") + (out.length > 14 ? `<div class="k">… ${out.length - 14} more</div>` : "")
         + `<h3>Imported by (${inn.length})</h3>` + inn.slice(0, 14).map((e) => `<div>${link(e.from)}</div>`).join("") + (inn.length > 14 ? `<div class="k">… ${inn.length - 14} more</div>` : "");
     }
@@ -83,6 +91,7 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
   }
   el.innerHTML = `<div class="close" id="d-close">×</div><h2>${esc(n.kind === "function" ? n.name + "()" : n.path === "." ? n.name : n.path)}</h2>${body}`;
   $("d-close").onclick = () => ctx.select(null);
+  const bb = document.getElementById("blastbtn"); if (bb) bb.onclick = () => { const on = ctx.blastOn?.() === id; ctx.blast?.(on ? null : id); renderDetail(ctx, id); };
   el.querySelectorAll<HTMLAnchorElement>("a[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); ctx.go(a.dataset.go!); }));
 }
 

@@ -61,3 +61,4 @@
 - c74: palette variety.
 - c75: rim light.
 - c76: timeline ticks.
+- c77: blast radius.

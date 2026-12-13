@@ -150,3 +150,5 @@ Cycle 74 (A1: 14-hue service palette (sky, violet, teal, lilac, mint, indigo, cy
 Cycle 75 (A5: cool rim light on building silhouettes (never amber/red); fog, bloom, horizon glow and grid already existed; NOT done: planar reflections and depth of field (cost vs. label legibility), logged in backlog) DONE. Cycle 76 = A8 timeline markers + animated growth.
 
 Cycle 76 (A8: timeline commit markers: one tick per sampled commit, height = files changed (from real diffs), hover title with date/subject, click to jump, current tick lit and past ticks brighter; growth animation already existed; screenshot c76) DONE. Cycle 77 = blast radius.
+
+Cycle 77 (C: blast radius. src/blast.ts (importers BFS, cycle safe, product/tests split), detail-panel section with counts + 'highlight on map' spotlight of everything that depends on the file; static imports only, labelled; 2 tests; screenshot c77) DONE. Cycle 78 = dead-code/orphan ghosting.
