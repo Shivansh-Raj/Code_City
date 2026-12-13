@@ -42,3 +42,4 @@ git honors core.fsmonitor/core.pager/diff.external from the repo's own config. E
 (root) used to be always aux. Flat packages (single dir of modules) then had no product code. Now (root) competes like any zone; helper scripts at the root of a big repo still fall below the 25% bar.
 - c52: ROOT_TEST_RE applies only to the (root) zone; test files inside product dirs are still not split out (static test-link covers them).
 - c55: isTestFile generalises the c52 rule to any product zone; dir nodes keep their zone role.
+- c62: any Python decorator excludes a function from dead names (conservative: fewer false positives over completeness).

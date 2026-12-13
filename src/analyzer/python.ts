@@ -9,7 +9,7 @@ export interface PyFile {
   path: string; // absolute
   loc: number; sloc: number;
   imports: { module: string; level: number; names: string[]; line: number }[];
-  functions: { name: string; qualname: string; line: number; endLine: number; complexity: number; kind: string }[];
+  functions: { name: string; qualname: string; line: number; endLine: number; complexity: number; kind: string; decorated?: boolean }[];
   classes: { name: string; qualname: string; line: number; endLine: number }[];
   markers: { line: number; text: string }[];
   error: string | null;

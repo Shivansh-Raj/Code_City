@@ -21,6 +21,7 @@ export interface Metrics {
   testedBy?: number; // product files: number of test-zone files that import it (static, not coverage)
   changed?: number; // 1 = modified, 2 = new/untracked, relative to HEAD (uncommitted)
   exported?: number; // function: 1 = exported / public by language convention
+  decorated?: number; // python function: 1 = has a decorator (framework-registered, so never reported as an unreferenced name)
   method?: number; // function: 1 = class member (public API of a library is invisible to a name search)
   dead?: number; // function: 1 = name never referenced elsewhere (static, inferred)
   deadFns?: number; // file: count of such functions

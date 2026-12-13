@@ -120,3 +120,5 @@ Cycle 59 (test-file conventions for Ruby *_spec.rb/_test.rb and Java/Kotlin/C#/P
 Cycle 60 (README documents test-file detection rules) DONE. Cycle 61 = open.
 
 Cycle 61 (HUD shows district roads and file-import count separately; flat repos no longer look import-free) DONE. Cycle 62 = open.
+
+Cycle 62 (Python decorated functions are never reported as unreferenced names; pyast emits decorated, metrics.decorated; test added; recall-agent dead count unchanged at 7; 100 green) DONE. Cycle 63 = open.

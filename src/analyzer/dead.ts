@@ -23,6 +23,7 @@ export function findDeadFunctions(fns: GraphNode[], parsed: { rel: string; ident
   for (const f of fns) {
     const n = f.name.split(".").pop()!;
     if ((f.name.includes(".") && f.lang !== "python") || ((f.metrics.method || f.metrics.exported) && f.lang !== "python") || !want.has(n) || (total.get(n) ?? 0) > 1 || f.line === undefined) continue;
+    if (f.metrics.decorated) continue; // registered by a decorator (route, fixture, command, task): called by a framework, not by name
     if (/^(on|handle|visit|test)[A-Z_]/.test(n) || routeLines.has(f.path)) continue; // handlers wired by decorators/frameworks
     out.push({ id: f.id, name: f.name, file: f.path, line: f.line });
   }

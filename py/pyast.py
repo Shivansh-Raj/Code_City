@@ -51,6 +51,7 @@ def collect(tree):
                     "endLine": getattr(ch, "end_lineno", ch.lineno),
                     "complexity": complexity(ch),
                     "kind": "method" if in_class else "function",
+                    "decorated": bool(ch.decorator_list),
                 })
                 walk(ch, q + ".", False)
             elif isinstance(ch, ast.ClassDef):
