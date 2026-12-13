@@ -169,3 +169,4 @@ Cycle 86: fixed home page script syntax error; test parses page script.
 Cycle 87: time travel starts from an empty city (frame 0, before the first commit), then the first commit. history.ts + client label + tests. 113 green.
 Cycle 88: client crash on repos whose outbound queue/publish API entries have no host (horizon): search label fell back to undefined.toLowerCase(). Fixed in ui.ts.
 Cycle 89: trailer pipeline (scripts/trailer.mjs deterministic capture with fake clock, scripts/encode.swift H.264 via AVFoundation), 48s 1080p mp4 + post copy in trailer/.
+Cycle 90: trailer v2: trace segment slowed (3 hops, 2 s each, camera framed on those buildings), synthesized ambient music (scripts/music.py) muxed in (scripts/mux.swift). __cityApi.tracer test hook added.

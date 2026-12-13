@@ -74,3 +74,4 @@ c86: home page script had a quote bug (page JS failed to parse, so Build city di
 c87: time travel frame 0 = empty city.
 c88: fix search crash for host-less outbound API entries (found on horizon-rust/horizon, 13k files).
 c89: trailer.
+c90: trailer v2 with music and slower trace.

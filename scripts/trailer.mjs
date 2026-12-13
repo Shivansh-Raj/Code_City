@@ -80,11 +80,26 @@ await page.evaluate(() => { document.querySelector('#tabs button[data-tab="trace
 await caption("Follow a request through the code.", "A pulse hops file to file along the static call graph. Unknown hops are shown as unknown, never invented.");
 const entry = await page.evaluate(() => { const r = [...document.querySelectorAll('#trace [data-e]')].find((e) => !e.classList.contains("off")); if (!r) return null; r.click(); return r.textContent; });
 console.log("trace entry:", entry);
-await page.waitForTimeout(0);
-for (let i = 0, N = secs(9); i < N; i++) {
-  const k = i / N;
-  if (i === secs(0.8)) await page.evaluate(() => { const b = document.querySelector('#trace [data-a="play"]'); if (b && b.textContent.includes("▶")) b.click(); });
-  await cam(mix([cx - S * 0.3, S * 0.2, cz + S * 0.42], [cx + S * 0.05, S * 0.17, cz + S * 0.36], ease(k)), [cx - S * 0.1, 0, cz]); await tick();
+// show only the first 3 hops (building to building), slowly: the fake clock runs the tracer 4x faster than its nominal speed, so 0.125 here = 2 s per hop on screen. Camera frames exactly those buildings.
+const frame = await page.evaluate(() => {
+  const { tracer, slot } = window.__cityApi; tracer.pause(); tracer.seek(0); tracer.setSpeed(0.125);
+  const hops = tracer.hops().slice(0, 3), ids = new Set();
+  for (const h of hops) { ids.add(h.fromFile); if (h.kind === "exact" || h.kind === "inferred") ids.add(h.toFile); }
+  const rs = [...ids].map((id) => slot(id)?.rect).filter(Boolean);
+  const x0 = Math.min(...rs.map((r) => r.x)), x1 = Math.max(...rs.map((r) => r.x + r.w)), z0 = Math.min(...rs.map((r) => r.z)), z1 = Math.max(...rs.map((r) => r.z + r.d));
+  return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, ext: Math.max(x1 - x0, z1 - z0), hops: hops.map((h) => `${h.fromFile} -> ${h.kind === "external" ? h.ext : h.toFile} [${h.kind}] ${h.name}`) };
+});
+console.log("trace frame:", JSON.stringify(frame));
+const E = Math.max(frame.ext, S * 0.09) * 1.7;
+await caption("Follow a request through the code.", "A pulse hops file to file along the static call graph. Unknown hops are shown as unknown, never invented.");
+await page.evaluate(() => window.__cityApi.tracer.restart());
+let paused = false;
+for (let i = 0, N = secs(8.5); i < N; i++) {
+  const k = i / N, a = 0.75 + 0.16 * k;
+  await cam([frame.cx + Math.cos(a) * E * 1.2, E * 1.15, frame.cz + Math.sin(a) * E * 1.35], [frame.cx, E * 0.18, frame.cz]);
+  if (i % 15 === 0) console.log("trace t=" + (i / FPS).toFixed(1), JSON.stringify(await page.evaluate(() => window.__cityApi.tracer.state)));
+  if (!paused && (await page.evaluate(() => window.__cityApi.tracer.state.index)) >= 3) { await page.evaluate(() => window.__cityApi.tracer.pause()); paused = true; }
+  await tick();
 }
 await page.evaluate(() => document.querySelector('#trace [data-a="stop"]')?.click());
 await caption("");
