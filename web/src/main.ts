@@ -685,6 +685,16 @@ function buildCity(graph: Graph, layout: Layout) {
       const f = tl!.frames[i], d = i < tl!.frames.length - 1 ? sinceNow(i) : null;
       label.innerHTML = `<b>${new Date(f.at * 1000).toISOString().slice(0, 10)}</b> · ${escH(f.author)} · ${f.files} files<br><span class="k">${f.subject.replace(/[<>&]/g, "").slice(0, 90)}</span>${d ? `<br><span class="k">vs now: ${d.added} files added since, ${d.changed} changed, ${d.removed} removed</span>` : ""}`;
       slider.value = String(i);
+      ticks.querySelectorAll<HTMLElement>("i").forEach((t, k) => { t.classList.toggle("on", k === i); t.classList.toggle("past", k < i); });
+    };
+    // commit markers: one tick per sampled commit, as tall as the number of files that commit changed (from the real diffs)
+    const ticks = $("ttticks");
+    const drawTicks = () => {
+      const n = tl!.frames.length, size = (k: number) => { if (k === 0) return 1; const f = tl!.steps[k - 1].fwd.files; return f.added.length + f.removed.length + f.changed.length; };
+      const sizes = tl!.frames.map((_, k) => size(k)), mx = Math.max(1, ...sizes);
+      ticks.innerHTML = tl!.frames.map((f, k) => `<i data-k="${k}" style="height:${Math.max(12, Math.round(100 * Math.sqrt(sizes[k] / mx)))}%" title="${escH(new Date(f.at * 1000).toISOString().slice(0, 10))} · ${sizes[k]} file(s) changed · ${escH(f.subject.slice(0, 60))}"></i>`).join("");
+      ticks.querySelectorAll<HTMLElement>("i").forEach((t) => (t.onclick = () => { stopPlay(); void goto(+t.dataset.k!); }));
+      void n;
     };
     const goto = async (target: number) => {
       const my = ++run; traveling = true;
@@ -708,7 +718,7 @@ function buildCity(graph: Graph, layout: Layout) {
           await new Promise((r) => setTimeout(r, 700));
         }
         tl = await fetch("/api/timeline").then((r) => r.json());
-        slider.max = String(tl!.frames.length - 1);
+        slider.max = String(tl!.frames.length - 1); drawTicks();
       }
       idx = tl!.frames.length - 1; show(idx); slider.disabled = false;
     };

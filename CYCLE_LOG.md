@@ -60,3 +60,4 @@
 - c73: minimap viewport + colour match.
 - c74: palette variety.
 - c75: rim light.
+- c76: timeline ticks.

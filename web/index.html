@@ -8,6 +8,11 @@
   #hud{top:14px;left:14px;overflow-wrap:anywhere}
   #hud h3{font-size:12px;margin:8px 0 3px;color:#9fb3d9}
   #deps h3{font-size:12px;margin:8px 0 3px;color:#9fb3d9}
+  #ttticks{display:flex;align-items:flex-end;gap:2px;height:34px;margin:6px 46px 0 40px;border-bottom:1px solid rgba(120,150,220,.25)}
+  #ttticks i{flex:1;min-width:2px;background:rgba(103,232,249,.35);border-radius:2px 2px 0 0;cursor:pointer;transition:background .15s}
+  #ttticks i:hover{background:rgba(255,255,255,.8)}
+  #ttticks i.on{background:#67e8f9;box-shadow:0 0 6px #67e8f9}
+  #ttticks i.past{background:rgba(103,232,249,.6)}
   #tt button{background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:2px 9px;cursor:pointer}
   #hud{padding:12px 14px 14px;width:292px;box-sizing:border-box}
   .tb{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:2px 0 10px}
@@ -111,6 +116,7 @@
 <div class="panel" id="tourcap" role="status" aria-live="polite" style="display:none;left:50%;transform:translateX(-50%);bottom:96px;width:min(520px,92vw);z-index:7;font-size:12.5px"></div>
 <div class="panel" id="tt" style="display:none;left:50%;transform:translateX(-50%);bottom:14px;width:min(560px,92vw);z-index:7">
   <div style="display:flex;align-items:center;gap:10px"><button id="ttplay" title="play the history">▶</button><input id="ttslider" type="range" min="0" max="1" value="1" step="1" disabled style="flex:1"><button id="ttnow">now</button></div>
+  <div id="ttticks" title="one tick per sampled commit; height = files changed by that commit; click to jump"></div>
   <div id="ttlabel" style="margin-top:6px;font-size:12px"></div></div>
 <div class="panel" id="searchbox"><input id="search" placeholder="search file, function, directory…  ( / )" autocomplete="off"><div id="results"></div></div>
 <div class="panel" id="detail"></div>
