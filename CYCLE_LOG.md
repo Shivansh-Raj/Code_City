@@ -50,3 +50,4 @@
 - c63: methods excluded from dead names for Python.
 - c64: api.ts quadratic fix.
 - c65: perf audit, no change.
+- c66: live server refreshed.

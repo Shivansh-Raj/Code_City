@@ -128,3 +128,5 @@ Cycle 63 (Python class methods are no longer listed as dead names, like other la
 Cycle 64 (REAL PERF BUG: scanApi tested the whole file for 'urlpatterns' on every line = quadratic; stdlib Lib/test analysis 35 s -> 12 s; regression test; 101 green) DONE. Cycle 65 = open.
 
 Cycle 65 (perf audit: no other whole-text-per-line scanners; playwright-core, three/src, @types, typescript analyze in ~1-2 s; remaining Lib/test cost is Python ast subprocess) DONE. Cycle 66 = open.
+
+Cycle 66 (restarted the live city on :4300 with the current analyzer and web build) DONE. Cycle 67 = open.
