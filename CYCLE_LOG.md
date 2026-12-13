@@ -53,3 +53,4 @@
 - c66: live server refreshed.
 - c67: trace backend.
 - c68: trace UI + player.
+- c69: top10 default open + heat button.

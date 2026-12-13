@@ -453,6 +453,7 @@ function buildCity(graph: Graph, layout: Layout) {
     <button id="viewtoggle" style="margin:4px 0 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer"></button>
     <button id="ttbtn" title="scrub through the repo's git history" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">⏱ time travel</button>
     <button id="guide" title="step through the notable findings of this repo" style="margin:0 0 6px 0;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">🧭 guided tour</button>
+    <button id="heatbtn" title="colour buildings by risk: a heat-map of where the trouble is (H)" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">🌡 risk heat</button>
     <button id="shot" title="save the current view as a PNG" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">📷 save PNG</button>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
@@ -465,6 +466,7 @@ function buildCity(graph: Graph, layout: Layout) {
   renderStats();
   // screenshot: render, then read the canvas in the same task (the drawing buffer is cleared after compositing)
   $("guide").onclick = () => ctx.guide();
+  $("heatbtn").onclick = () => { const c = $<HTMLInputElement>("l-heat"); c.checked = !c.checked; c.dispatchEvent(new Event("change")); $("heatbtn").style.background = c.checked ? "#3a1f1f" : "#12203f"; };
   $("shot").onclick = () => {
     if (bloomOn) composer.render(); else renderer.render(scene, camera);
     canvas.toBlob((b) => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${graph.meta.repo}-city.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/png");
