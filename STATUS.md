@@ -144,3 +144,5 @@ Cycle 71 (stability: commit 2278f97 went in with 3 browser tests red under paral
 Cycle 72 (A4 side panel: padded fixed-width HUD, stat grid (buildings/districts/high-risk/roads/imports/bridges), 2-column toolbar, one scrollable tab bar placed under the toolbar, collapsible Layers/Filters below, HUD height follows the free space above the top-10/minimap stack so nothing overlaps; screenshots c72; 108 green) DONE. Cycle 73 = A7 minimap viewport rectangle + click-to-fly.
 
 Cycle 73 (A7: minimap shows the camera's ground footprint as a polygon, re-bakes when the colour mode changes so it matches the city, pointer cursor + click-to-fly; A3 label LOD was done in earlier cycles (span-scaled district/landmark labels, screen-space collision avoidance, far fade)) DONE. Cycle 74 = A1 colour variety.
+
+Cycle 74 (A1: 14-hue service palette (sky, violet, teal, lilac, mint, indigo, cyan, purple, sea-green, periwinkle...), no amber/red/hot pink; legend follows automatically; screenshot c74) DONE. Cycle 75 = A5 ground/bloom/rim.

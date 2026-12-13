@@ -6,7 +6,9 @@ import type { Graph, GraphNode } from "../../src/types";
  *   outer island: teal = runtime systems, violet = third-party packages, grey = stdlib */
 const ROLE_COLOR: Record<string, string> = { product: "#38bdf8", tests: "#34d399" };
 const AUX_COLORS = ["#a78bfa", "#94a3b8", "#7dd3fc", "#c4b5fd", "#cbd5e1", "#93c5fd"];
-export const SERVICE_HUES = ["#38bdf8", "#22d3ee", "#60a5fa", "#2dd4bf", "#818cf8", "#67e8f9", "#38bdf8", "#5eead4", "#7dd3fc", "#a5b4fc", "#06b6d4"];
+// Wider hue spread (sky, violet, teal, lilac, mint, indigo, cyan, purple, sea-green, periwinkle ...) so neighbouring subsystems are told apart.
+// Never amber/orange/red (risk) or hot pink/magenta (import cycles); ordered so consecutive services differ strongly.
+export const SERVICE_HUES = ["#38bdf8", "#a78bfa", "#2dd4bf", "#d8b4fe", "#60a5fa", "#6ee7b7", "#818cf8", "#22d3ee", "#c084fc", "#34d399", "#93c5fd", "#14b8a6", "#7c83ff", "#86efac"];
 export const EXT_COLORS = { system: "#2dd4bf", thirdparty: "#a78bfa", stdlib: "#64748b" } as const;
 export const CYCLE_ROAD = "#ff4fd8"; // import cycle (same hue as the structure color mode)
 export const UNDECLARED_CHIP = "#f5f3ff"; // third-party package imported but not declared in any manifest
