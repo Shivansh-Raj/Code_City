@@ -17,11 +17,13 @@ export function makeComposer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
 /** Gradient night sky dome + stars. Fixed, not data: purely atmosphere. */
 export function makeSky(radius: number): THREE.Object3D {
   const g = new THREE.Group();
+  const skyU = { uTop: { value: new THREE.Color(0.012, 0.02, 0.06) }, uMid: { value: new THREE.Color(0.03, 0.05, 0.13) }, uHor: { value: new THREE.Color(0.10, 0.12, 0.26) } };
+  g.userData.sky = skyU;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-    fragmentShader: `varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 top = vec3(0.012,0.02,0.06); vec3 mid = vec3(0.03,0.05,0.13); vec3 hor = vec3(0.10,0.12,0.26);
-      vec3 c = mix(hor, mid, smoothstep(0.0, 0.25, h)); c = mix(c, top, smoothstep(0.2, 0.8, h)); gl_FragColor = vec4(c, 1.0); }`,
+    fragmentShader: `uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; varying vec3 vP; void main(){ float h = normalize(vP).y;
+      vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.25, h)); c = mix(c, uTop, smoothstep(0.2, 0.8, h)); gl_FragColor = vec4(c, 1.0); }`,
   }));
   g.add(dome);
   const n = 700, pos = new Float32Array(n * 3);

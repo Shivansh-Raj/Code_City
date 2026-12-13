@@ -37,3 +37,4 @@
 - [x] infrastructure district (lots) (cycle 34). Compose service-to-service roads still open
 - [ ] payload: 78 MB graph at 20k files; lazy-load function nodes per file
 - [x] onboarding legend card (cycle 46)
+- [x] time-of-day lighting (cycle 48); weather effects intentionally skipped (noise, no data meaning)

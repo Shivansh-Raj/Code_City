@@ -47,19 +47,32 @@ function buildCity(graph: Graph, layout: Layout) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2("#1a1f42", 0.0030);
+  const hemi0 = new THREE.HemisphereLight("#7f9bff", "#101830", 1.25);
   const camera = new THREE.PerspectiveCamera(48, 1, 0.5, 4000);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI * 0.48;
   const uTime = { value: 0 };
 
-  scene.add(new THREE.HemisphereLight("#7f9bff", "#101830", 1.25));
+  scene.add(hemi0);
   const sun = new THREE.DirectionalLight("#b9c7ff", 1.3); sun.position.set(-60, 120, 40); scene.add(sun);
 
   const colors = zoneColors(graph);
   let nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
   const city = layout.bounds, world = layout.world.bounds;
   const wcx = world.x + world.w / 2, wcz = world.z + world.d / 2, span = Math.max(world.w, world.d);
-  scene.add(makeSky(span * 6));
+  const skyObj = makeSky(span * 6); scene.add(skyObj);
+  // mood = lighting only (sky, fog, ambient); building colors, risk colors and windows are untouched, so nothing about the data changes
+  const MOODS: Record<string, { top: string; mid: string; hor: string; fog: string; hemi: string; hemiG: string; hi: number }> = {
+    night: { top: "#03050f", mid: "#080d21", hor: "#1a1f42", fog: "#1a1f42", hemi: "#7f9bff", hemiG: "#101830", hi: 1.25 },
+    dusk: { top: "#0b1038", mid: "#3a2a5c", hor: "#c4607a", fog: "#4a3a66", hemi: "#b99cff", hemiG: "#1d1838", hi: 1.45 },
+    dawn: { top: "#1b2e5c", mid: "#5b7bb0", hor: "#f0b090", fog: "#6c7fa8", hemi: "#cfe0ff", hemiG: "#26304f", hi: 1.6 },
+  };
+  const setMood = (name: string) => {
+    const m = MOODS[name] ?? MOODS.night, u = skyObj.userData.sky;
+    u.uTop.value.set(m.top); u.uMid.value.set(m.mid); u.uHor.value.set(m.hor);
+    (scene.fog as THREE.FogExp2).color.set(m.fog); hemi0.color.set(m.hemi); hemi0.groundColor.set(m.hemiG); hemi0.intensity = m.hi;
+    (document.body.dataset as DOMStringMap).mood = name;
+  };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(span * 14, span * 14), new THREE.MeshStandardMaterial({ color: "#070b18", roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(wcx, -0.02, wcz); scene.add(ground);
   const grid = new THREE.GridHelper(span * 14, 140, "#152445", "#0d1730"); grid.position.set(wcx, -0.01, wcz); scene.add(grid);
@@ -345,7 +358,7 @@ function buildCity(graph: Graph, layout: Layout) {
   });
 
   // ---- preferences (persisted): color-blind-safe risk colors, reduced motion ---------------------------------
-  const prefs: { cb: boolean; calm: boolean; hc: boolean } = { cb: false, hc: matchMedia("(prefers-contrast: more)").matches, calm: matchMedia("(prefers-reduced-motion: reduce)").matches };
+  const prefs: { cb: boolean; calm: boolean; hc: boolean; mood: string } = { cb: false, mood: "night", hc: matchMedia("(prefers-contrast: more)").matches, calm: matchMedia("(prefers-reduced-motion: reduce)").matches };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem("cc:prefs") ?? "{}")); } catch { /* ignore corrupt prefs */ }
   const savePrefs = () => { try { localStorage.setItem("cc:prefs", JSON.stringify(prefs)); } catch { /* private mode */ } };
 
@@ -476,6 +489,7 @@ function buildCity(graph: Graph, layout: Layout) {
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
   const drawMap = () => drawMapState(camera.position, controls.target);
 
+  setMood(prefs.mood);
   $<HTMLInputElement>("l-hc").checked = prefs.hc; document.body.classList.toggle("hc", prefs.hc);
   $<HTMLInputElement>("l-cb").checked = prefs.cb; $<HTMLInputElement>("l-calm").checked = prefs.calm;
   setColorBlindSafe(prefs.cb); if (prefs.cb) { placeBuildings(); rebuildFx(); }
@@ -499,7 +513,7 @@ function buildCity(graph: Graph, layout: Layout) {
 
   // ---- keyboard shortcuts + help ----------------------------------------------------------------------------
   const help = document.createElement("div"); help.id = "help"; help.className = "panel"; help.style.display = "none";
-  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>]</b> / <b>[</b> next / previous risky file · <b>K</b> high contrast · <b>U</b> guided tour · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
+  help.innerHTML = `<h2>Keyboard</h2><div class="kb"><b>/</b> search · <b>Esc</b> close / deselect · <b>?</b> this help<br><b>R</b> reset view · <b>B</b> save view · <b>1-9</b> go to saved view<br><b>H</b> risk heat-map · <b>D</b> damage effects · <b>G</b> gates · <b>]</b> / <b>[</b> next / previous risky file · <b>N</b> lighting (night / dusk / dawn) · <b>K</b> high contrast · <b>U</b> guided tour · <b>C</b> cycle color mode · <b>T</b> time travel · <b>M</b> reduced motion<br>Mouse: drag = orbit · right-drag = pan · wheel = zoom · click = select · double-click = fly to</div><div class="k">click anywhere to close</div>`;
   document.body.appendChild(help); help.onclick = () => (help.style.display = "none");
   const home = { p: camera.position.clone(), t: controls.target.clone() };
   const modes: ColorMode[] = ["zone", "owner", "churn", "language", "structure", "hotspot", "changed"];
@@ -524,6 +538,7 @@ function buildCity(graph: Graph, layout: Layout) {
       const order = graph.nodes.filter((n) => n.kind === "file" && !n.archive && n.role === "product" && n.risk).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 50).map((n) => n.id);
       if (order.length) { const at = selected ? order.indexOf(selected) : -1; ctx.go(order[(at + (k === "]" ? 1 : -1) + order.length) % order.length]); }
     }
+    else if (k === "n") { const order = ["night", "dusk", "dawn"]; prefs.mood = order[(order.indexOf(prefs.mood) + 1) % order.length]; savePrefs(); setMood(prefs.mood); toast(`lighting: ${prefs.mood} (colors and risk unchanged)`); }
     else if (k === "u") ctx.guide();
     else if (k === "k") { const c = $<HTMLInputElement>("l-hc"); c.checked = !c.checked; c.dispatchEvent(new Event("change")); }
     else if (k === "c") { modeIdx = (modeIdx + 1) % modes.length; ctx.setColorMode(modes[modeIdx]); const sel = document.getElementById("f-color") as HTMLSelectElement | null; if (sel) sel.value = modes[modeIdx]; toast(`color: ${modes[modeIdx]}`); }

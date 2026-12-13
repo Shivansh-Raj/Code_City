@@ -50,6 +50,8 @@ describe.skipIf(!hasDist)("accessibility, shortcuts, bookmarks", () => {
     expect(await page.isChecked("#l-cb")).toBe(true);
     await page.keyboard.press("]"); const first = await page.textContent("#sr"); expect(first!.length).toBeGreaterThan(10);
     await page.keyboard.press("]"); expect(await page.textContent("#sr")).not.toBe(first); // moved to the next file
+    await page.keyboard.press("n"); expect(await page.evaluate(() => document.body.dataset.mood)).toBe("dusk");
+    await page.keyboard.press("n"); await page.keyboard.press("n"); expect(await page.evaluate(() => document.body.dataset.mood)).toBe("night");
     // high contrast + screen-reader announcement
     await page.keyboard.press("k"); expect(await page.evaluate(() => document.body.classList.contains("hc"))).toBe(true);
     await page.evaluate(() => (window as any).__cityApi.select("pkg/m1/a1.py"));
