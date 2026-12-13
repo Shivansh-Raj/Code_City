@@ -90,6 +90,12 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 
 - **People & hotspots panel + color mode**: per-author footprint, key-person files (one author wrote >= 90% of an important file) and hotspots (change frequency x complexity). Only shown when git history exists.
 
+## Request trace, blast radius and analysis views
+
+**Trace tab.** Entry points (HTTP routes with inline handlers, `do_GET`-style methods, `__main__` guards, JS/TS entry files) are expanded into a static call graph for Python and JS/TS. A glowing pulse hops building to building with file:line, play/pause/step/speed and a breadcrumb; everything else dims. Exact hops are solid, inferred hops (`self.x`, unique method names, default imports) are dashed violet, unresolved or dynamic calls end in a "?" stub, external calls go to the island. Nothing is invented: names the repo never defines are omitted. Route tables and handlers passed by reference are listed as "not traceable". Replaying a recorded runtime trace is **not implemented**.
+
+**Selection.** Selecting a file lights its import roads with count labels and shows its **blast radius** (reverse-import dependents; lit on the city). Layers add **ghost** mode (orphans darkened) and cycle highlighting. The timeline shows commit ticks and can **compare** two sampled commits (file level). An FPS indicator auto-degrades quality below 24 fps. `scripts/cmpshot.mjs` and `scripts/statictrace.mjs` are screenshot/export check helpers.
+
 ## Accessibility and shortcuts
 
 Layers → **color-blind-safe risk colors** (yellow / hot pink instead of amber / red; risk is also encoded by lean, beacons and numbers) and **reduced motion** (on by default when the OS asks for it: no sway, drifting particles or animated camera). Preferences, and **★ saved camera views** (per repo), persist in localStorage. Press **?** for shortcuts: `/` search, `R` reset view, `B` save view, `1-9` jump to a saved view, `H` heat-map, `D` damage, `G` gates, `C` cycle color mode, `T` time travel, `M` reduced motion.

@@ -162,3 +162,4 @@ Cycle 80 (C: FPS/quality indicator bottom-left (click toggles low quality); sust
 Cycle 81 (static export verified with the new features: trace tab, player and hop list work from file:// with 0 errors (150 hops capped); scripts/statictrace.mjs; export 3.4 -> 4.0 MB because of meta.trace) DONE. Cycle 82 = trace for JS/TS.
 
 Cycle 82 (REQUEST TRACE for JS/TS: tree-sitter walker records call sites and import bindings (named/default/namespace/require), calls.ts resolves them through the language's import resolver; this.x() inferred, unique-method inference, computed = unknown, packages = external hops; entries = routes with inline handlers + entry files by name; anonymous functions get per-line ids; Code_City itself: 752 exact / 24 inferred / 16 unknown / 113 external; test added) DONE. Cycle 83 = trace in Go/Java? or UI polish.
+Cycle 83: README + FINAL_REPORT refreshed for cycles 67-82; c83 JS-trace visual check done.
