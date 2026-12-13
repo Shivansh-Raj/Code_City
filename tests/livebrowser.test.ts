@@ -49,4 +49,19 @@ describe.skipIf(!hasDist)("live updates in the browser", () => {
     expect(errors).toEqual([]);
     await page.close();
   }, 90000);
+
+  it("service view reloads itself after a change (no incremental animation there)", async () => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(url + "?view=service");
+    await page.waitForSelector("#loading", { state: "detached", timeout: 30000 });
+    await page.waitForFunction(() => document.getElementById("live")?.textContent?.includes("reloads on change"), null, { timeout: 15000 });
+    await page.evaluate(() => { (window as any).__marker = 1; });
+    fs.writeFileSync(path.join(repo, "pkg/m3/svc_new.py"), "def k():\n    return 4\n".repeat(40));
+    await page.waitForFunction(() => (window as any).__marker === undefined, null, { timeout: 20000 }); // page was reloaded
+    await page.waitForSelector("#loading", { state: "detached", timeout: 30000 });
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 90000);
 });

@@ -11,3 +11,4 @@
 - c24: time-travel label shows files added/changed/removed between the sampled commit and now (replayed forward diffs)
 - c25: reviewed a Go+TS+Python+compose+SQL+proto fixture. Fixed: small manifest-bearing top dirs were demoted to aux (web frontend lost cycle/API detection); proto/graphql in aux zones now scanned; long labels clipped on canvas (now shrink to fit); empty CLI heading hidden
 - c26: metrics.testedBy, detail 'Tests (static link)', Structure 'No test imports them' list (labelled not-coverage)
+- c27: service view now live: reloads after 1.5 s debounce when files change; perf unchanged at 5k (60 FPS)

@@ -31,3 +31,6 @@ Code City itself (128 files, 66 code): analysis 0.8 s with WASM grammars (exact 
 
 ## 2026-12-13 cycle 14 (dead names, god files)
 Synthetic 5k files: analysis ~8 s -> 10.9 s (identifier counting per file at parse time, cached by mtime).
+
+## 2026-12-13 cycle 27 re-check
+Synthetic 5k files, real GPU (Intel UHD 630/Metal): 60 FPS default, 52.8 FPS low-detail toggle path, placeBuildings 38.8 ms, load-to-ready 1.8 s, heap 87 MB; analysis 11.0 s (all analyzers on).

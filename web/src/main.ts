@@ -644,7 +644,17 @@ function buildCity(graph: Graph, layout: Layout) {
       ws.onclose = () => { live.textContent = "○ reconnecting"; live.style.color = "#94a3b8"; setTimeout(connect, 2000); };
     };
     connect();
-  } else { $("live").textContent = "live updates: file-level view only"; $("live").style.fontSize = "10px"; $("live").style.opacity = "0.6"; }
+  } else {
+    // service view: no incremental animation (buildings are aggregates), so a change reloads the aggregated view after a short debounce
+    const live = $("live"); let timer: ReturnType<typeof setTimeout> | null = null;
+    const connect = () => {
+      const ws = new WebSocket(`ws://${location.host}/live`);
+      ws.onopen = () => { live.textContent = "● live (reloads on change)"; live.style.color = "#5eead4"; };
+      ws.onmessage = (ev) => { const msg = JSON.parse(ev.data); if (msg.type === "diff") { if (timer) clearTimeout(timer); timer = setTimeout(() => location.reload(), 1500); } };
+      ws.onclose = () => { live.textContent = "○ reconnecting"; live.style.color = "#94a3b8"; setTimeout(connect, 2000); };
+    };
+    connect();
+  }
 
   addEventListener("resize", resize); resize();
   const clock = new THREE.Clock(); let frame = 0, last = 0;
