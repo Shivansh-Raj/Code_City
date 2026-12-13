@@ -17,6 +17,7 @@ export interface Metrics {
   hotspot?: number; // churn x complexity, normalized 0..1
   cycle?: number; // 1-based id of the import cycle this file belongs to
   orphan?: number; // 1 = no static importer found
+  docRefs?: number; // doc files that mention this file by path
   testedBy?: number; // product files: number of test-zone files that import it (static, not coverage)
   changed?: number; // 1 = modified, 2 = new/untracked, relative to HEAD (uncommitted)
   dead?: number; // function: 1 = name never referenced elsewhere (static, inferred)
@@ -126,6 +127,7 @@ export interface Graph {
     quality?: import("./analyzer/structure.js").QualityReport; // import cycles, unreferenced files, hubs, duplicated blocks
     data?: import("./analyzer/sql.js").DataReport; // tables defined/referenced + migrations (static patterns; inferred)
     worktree?: { modified: number; added: number; deleted: number }; // uncommitted changes vs HEAD
+    docs?: import("./analyzer/docs.js").DocsReport; // docs -> code links and broken path references
     env?: import("./analyzer/env.js").EnvVar[]; // environment variables read/declared (names + file:line only)
     infra?: import("./analyzer/infra.js").InfraItem[]; // Dockerfiles, compose services, CI jobs, k8s kinds, make targets, terraform resources
     deps?: import("./analyzer/deps.js").DepsReport; // declared dependencies (manifests/locks) cross-checked against imports

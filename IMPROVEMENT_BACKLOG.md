@@ -32,3 +32,4 @@
 - [x] license summary (cycle 23). Outdated/vulnerable: impossible offline; not faked
 - [x] commit-vs-now summary in time travel (cycle 24). Arbitrary A-vs-B commit compare still open
 - [x] test-to-code static links + untested list (cycle 26)
+- [x] docs linked to code (cycle 28)

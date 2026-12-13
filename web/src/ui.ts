@@ -59,6 +59,8 @@ export function renderDetail(ctx: UiCtx, id: string | null) {
         + (r.droppedFactors.length ? `<div class="k">no data (dropped): ${r.droppedFactors.join(", ")}</div>` : "");
     }
     if (n.kind === "file") {
+      const mentions = [...new Set((g.meta.docs?.links ?? []).filter((l) => l.target === n.id).map((l) => l.doc))];
+      if (mentions.length) body += `<h3>Mentioned in docs (${mentions.length})</h3>` + mentions.slice(0, 5).map((m) => `<div>${link(m)}</div>`).join("");
       const fns = g.nodes.filter((x) => x.kind === "function" && x.parent === n.id).sort((a, b) => (b.metrics.complexity ?? 0) - (a.metrics.complexity ?? 0)).slice(0, 6);
       if (fns.length) body += `<h3>Most complex functions</h3>` + fns.map((f) => `<div>${link(f.id, f.name)} <span class="k">cx ${f.metrics.complexity} · lines ${f.line}-${f.endLine}</span></div>`).join("");
       const out = g.edges.filter((e) => e.from === n.id), inn = g.edges.filter((e) => e.to === n.id);
@@ -154,6 +156,23 @@ export function initEnv(ctx: UiCtx) {
     <h3>Read but not declared (${undeclared.length})</h3>${undeclared.slice(0, 25).map(row).join("") || '<div class="k">none</div>'}
     <h3>Declared, no read seen (${unused.length})</h3>${unused.slice(0, 25).map(row).join("") || '<div class="k">none</div>'}
     <div class="k">${vars.length - undeclared.length - unused.length} variables are both read and declared. Static patterns only; values are never read.</div></details>`;
+  host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
+}
+
+/** Docs panel: documentation files that mention repo paths which do not exist (stale or planned), and the most-documented files. */
+export function initDocs(ctx: UiCtx) {
+  const host = document.getElementById("docs"); if (!host) return;
+  const d = ctx.graph.meta.docs;
+  const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  if (!d || (!d.links.length && !d.broken.length)) { host.innerHTML = ""; return; }
+  const row = (a: string, b: string, go: string) => `<div class="row" data-go="${esc(go)}"><span>${esc(a)}</span><i class="k">${esc(b)}</i></div>`;
+  const counts = new Map<string, number>(); for (const l of d.links) counts.set(l.target, (counts.get(l.target) ?? 0) + 1);
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Docs (${d.docs} files, ${d.links.length} links, ${d.broken.length} unresolved)</summary>
+    <h3>Mentioned but not found (${d.broken.length})</h3>${d.broken.slice(0, 10).map((b) => row(b.ref, `${b.doc.split("/").pop()}:${b.line}`, b.doc)).join("") || '<div class="k">none</div>'}
+    <div class="k">paths that look like repo files but match none: stale docs or planned files</div>
+    <h3>Most documented files</h3>${top.map(([t, n]) => row(t.split("/").slice(-2).join("/"), `${n} mention${n === 1 ? "" : "s"}`, t)).join("") || '<div class="k">none</div>'}
+    <div class="k">path mentions in .md/.rst only; bare names link only when unique</div></details>`;
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }
 

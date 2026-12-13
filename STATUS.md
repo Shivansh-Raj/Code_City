@@ -52,3 +52,5 @@ Cycle 25 (multi-language fixture review) DONE. Cycle 26 = service-level view liv
 Cycle 26 (test-to-code static links, untested list) DONE. Cycle 27 = perf re-check at 5k + GPU numbers; then service-view live updates.
 
 Cycle 27 (service view reloads on change; perf re-check OK) DONE. Cycle 28 = static export includes new tabs? verify; then weather/time-of-day.
+
+Cycle 28 (docs-to-code links, unresolved path mentions) DONE. Cycle 29 = static export check with all new tabs; weather/time-of-day only if time.

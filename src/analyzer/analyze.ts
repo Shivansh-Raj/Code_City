@@ -14,6 +14,7 @@ import { analyzePeople } from "./people.js";
 import { scanInfra } from "./infra.js";
 import { scanEnv } from "./env.js";
 import { scanData } from "./sql.js";
+import { scanDocs } from "./docs.js";
 import { countIdents } from "./dead.js";
 import { scanApi, type Endpoint } from "./api.js";
 import { analyzeTree, treeSitterReady } from "./treesitter.js";
@@ -413,6 +414,7 @@ export class RepoAnalyzer {
     const firstParty = new Set<string>();
     for (const f of codeFiles) for (const seg of f.replace(/\.py$/, "").split("/")) firstParty.add(seg);
     graph.meta.quality = qualityReport;
+    { const dr = scanDocs(root, parsed.map((p) => p.rel)); if (dr) { graph.meta.docs = dr; const cnt = new Map<string, number>(); for (const l of dr.links) cnt.set(l.target, (cnt.get(l.target) ?? 0) + 1); for (const n of nodes.values()) if (n.kind === "file" && cnt.has(n.id)) n.metrics.docRefs = cnt.get(n.id); } }
     graph.meta.env = scanEnv(root, parsed.map((p) => p.rel));
     { const d = scanData(root, parsed.map((p) => p.rel)); if (d) graph.meta.data = d; }
     graph.meta.infra = scanInfra(root, parsed.map((p) => p.rel)).slice(0, 2000);

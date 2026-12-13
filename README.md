@@ -90,6 +90,9 @@ Factors with no data are dropped and the rest re-normalized; the panel lists the
 
 Layers → **color-blind-safe risk colors** (yellow / hot pink instead of amber / red; risk is also encoded by lean, beacons and numbers) and **reduced motion** (on by default when the OS asks for it: no sway, drifting particles or animated camera). Preferences, and **★ saved camera views** (per repo), persist in localStorage. Press **?** for shortcuts: `/` search, `R` reset view, `B` save view, `1-9` jump to a saved view, `H` heat-map, `D` damage, `G` gates, `C` cycle color mode, `T` time travel, `M` reduced motion.
 
+## Docs
+The Docs tab links .md/.rst files to the repo files they mention (backticked or plain paths; bare names only if unique) and lists paths that match nothing: stale docs or planned files. Static text matching.
+
 ## Test links
 Detail panel lists test files that import a product file; the Structure tab lists sizeable product files no test imports. This is import evidence only, not coverage.
 

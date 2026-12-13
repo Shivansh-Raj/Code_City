@@ -12,3 +12,4 @@
 - c25: reviewed a Go+TS+Python+compose+SQL+proto fixture. Fixed: small manifest-bearing top dirs were demoted to aux (web frontend lost cycle/API detection); proto/graphql in aux zones now scanned; long labels clipped on canvas (now shrink to fit); empty CLI heading hidden
 - c26: metrics.testedBy, detail 'Tests (static link)', Structure 'No test imports them' list (labelled not-coverage)
 - c27: service view now live: reloads after 1.5 s debounce when files change; perf unchanged at 5k (60 FPS)
+- c28: Docs tab (md/rst path mentions -> links, unresolved paths, most documented), detail 'Mentioned in docs'; recall-agent: 25 docs, 720 links, 35 unresolved (planned/stale)
