@@ -8,8 +8,9 @@ export const PYAST = path.resolve(HERE, "../../py/pyast.py");
 export interface PyFile {
   path: string; // absolute
   loc: number; sloc: number;
-  imports: { module: string; level: number; names: string[]; line: number }[];
-  functions: { name: string; qualname: string; line: number; endLine: number; complexity: number; kind: string; decorated?: boolean }[];
+  imports: { module: string; level: number; names: string[]; line: number; as?: Record<string, string> }[];
+  moduleCalls?: { line: number; name: string; dyn: boolean }[];
+  functions: { name: string; qualname: string; line: number; endLine: number; complexity: number; kind: string; decorated?: boolean; decos?: string[]; calls?: { line: number; name: string; dyn: boolean }[] }[];
   classes: { name: string; qualname: string; line: number; endLine: number }[];
   markers: { line: number; text: string }[];
   error: string | null;

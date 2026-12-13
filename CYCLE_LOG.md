@@ -51,3 +51,4 @@
 - c64: api.ts quadratic fix.
 - c65: perf audit, no change.
 - c66: live server refreshed.
+- c67: trace backend.

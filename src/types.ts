@@ -125,6 +125,7 @@ export interface Graph {
     git?: { commits: number; refTime: number }; // refTime = newest commit (unix seconds); time windows are anchored here
     toolReports: Record<string, "used" | "none">;
     risk?: { weightsUsed: Record<string, number>; droppedFactors: string[]; bands: { watch: number; high: number; critical: number } };
+    trace?: import("./analyzer/calls.js").TraceData; // static call graph + request-trace entry points (Python; inferred where marked)
     api?: import("./analyzer/api.js").Endpoint[]; // API surface (inbound routes/jobs/CLI, outbound calls) with file:line evidence
     people?: import("./analyzer/people.js").PeopleReport; // authors, key-person files, hotspots
     quality?: import("./analyzer/structure.js").QualityReport; // import cycles, unreferenced files, hubs, duplicated blocks

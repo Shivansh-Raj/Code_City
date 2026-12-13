@@ -39,6 +39,40 @@ def complexity(fn):
     return score
 
 
+MAX_CALLS = 80
+
+
+def dotted(node):
+    """Dotted text of a call target (a, a.b, self.x.y) or None when the target is computed at runtime."""
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+        return ".".join(reversed(parts))
+    if parts and isinstance(node, (ast.Call, ast.Subscript, ast.Constant, ast.JoinedStr, ast.BinOp, ast.List, ast.Dict, ast.Tuple, ast.Set)):
+        parts.append("?")  # method called on a computed value: the method name is known, the receiver is not
+        return ".".join(reversed(parts))
+    return None
+
+
+def calls_in(body_nodes):
+    """Calls made directly by these statements (nested defs/lambdas excluded: they are their own scope)."""
+    out = []
+    stack = list(reversed(list(body_nodes)))
+    while stack and len(out) < MAX_CALLS:
+        n = stack.pop()
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        if isinstance(n, ast.Call):
+            d = dotted(n.func)
+            out.append({"line": n.lineno, "name": d if d else "", "dyn": d is None})
+        stack.extend(reversed(list(ast.iter_child_nodes(n))))
+    out.sort(key=lambda c: c["line"])
+    return out
+
+
 def collect(tree):
     imports, functions, classes = [], [], []
 
@@ -52,6 +86,8 @@ def collect(tree):
                     "complexity": complexity(ch),
                     "kind": "method" if in_class else "function",
                     "decorated": bool(ch.decorator_list),
+                    "decos": [d for d in (dotted(x.func if isinstance(x, ast.Call) else x) for x in ch.decorator_list) if d][:4],
+                    "calls": calls_in(ch.body),
                 })
                 walk(ch, q + ".", False)
             elif isinstance(ch, ast.ClassDef):
@@ -65,17 +101,18 @@ def collect(tree):
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
             for a in n.names:
-                imports.append({"module": a.name, "level": 0, "names": [], "line": n.lineno})
+                imports.append({"module": a.name, "level": 0, "names": [], "line": n.lineno, "as": {(a.asname or a.name.split(".")[0]): a.name if a.asname else a.name.split(".")[0]}})
         elif isinstance(n, ast.ImportFrom):
             imports.append({"module": n.module or "", "level": n.level,
-                            "names": [a.name for a in n.names], "line": n.lineno})
+                            "names": [a.name for a in n.names], "line": n.lineno,
+                            "as": {(a.asname or a.name): a.name for a in n.names if a.name != "*"}})
     walk(tree, "", False)
     return imports, functions, classes
 
 
 def analyze(path):
     out = {"path": path, "loc": 0, "sloc": 0, "imports": [], "functions": [],
-           "classes": [], "markers": [], "error": None}
+           "classes": [], "markers": [], "moduleCalls": [], "error": None}
     try:
         with open(path, "rb") as fh:
             raw = fh.read(MAX_BYTES + 1)
@@ -90,6 +127,7 @@ def analyze(path):
                           for i, l in enumerate(lines) if MARKER_RE.search(l)]
         tree = ast.parse(text, filename=path)
         out["imports"], out["functions"], out["classes"] = collect(tree)
+        out["moduleCalls"] = calls_in(tree.body)
     except SyntaxError as e:
         out["error"] = "SyntaxError line %s: %s" % (e.lineno, e.msg)
     except Exception as e:  # never crash the batch

@@ -130,3 +130,5 @@ Cycle 64 (REAL PERF BUG: scanApi tested the whole file for 'urlpatterns' on ever
 Cycle 65 (perf audit: no other whole-text-per-line scanners; playwright-core, three/src, @types, typescript analyze in ~1-2 s; remaining Lib/test cost is Python ast subprocess) DONE. Cycle 66 = open.
 
 Cycle 66 (restarted the live city on :4300 with the current analyzer and web build) DONE. Cycle 67 = open.
+
+Cycle 67 (REQUEST TRACE step 1: Python call graph from ast calls + import bindings, entry points (http routes/decorators, do_* handlers, handler names, __main__), exact/inferred/unknown/external call kinds with file:line, meta.trace; 3 tests; 104 green; recall-agent: 2633 calls = 1086 exact, 691 inferred, 673 external, 183 unknown) DONE. Cycle 68 = Trace tab UI.

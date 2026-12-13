@@ -21,6 +21,7 @@ import { scanApi, type Endpoint } from "./api.js";
 import { analyzeTree, treeSitterReady } from "./treesitter.js";
 import { buildImportCtx, resolveImport } from "./imports.js";
 import { analyzeDeps, type ExternalUse } from "./deps.js";
+import { buildCallGraph } from "./calls.js";
 import { PyModuleIndex, resolvePyImport, runPyAst, type PyFile } from "./python.js";
 
 export const ANALYZER_VERSION = "0.1.0";
@@ -256,6 +257,7 @@ export class RepoAnalyzer {
     });
   };
 
+  const fnIds = new Map<string, string>(); // `${file}#${qualname}` -> function node id (for the call graph)
   for (const p of parsed) {
     const d = dirOf(p.rel);
     if (d !== ".") ensureDir(d);
@@ -283,6 +285,7 @@ export class RepoAnalyzer {
         for (const f of p.py.functions) {
           let id = `${p.rel}#${f.qualname}`;
           const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); if (n > 1) id += `~${n}`;
+          if (!fnIds.has(`${p.rel}#${f.qualname}`)) fnIds.set(`${p.rel}#${f.qualname}`, id);
           nodes.set(id, { id, kind: "function", name: f.name, path: p.rel, parent: p.rel, zone: top, role,
             lang: "python", service: serviceOf(p.rel), quality: "exact", line: f.line, endLine: f.endLine,
             metrics: { loc: f.endLine - f.line + 1, complexity: f.complexity, ...(f.decorated ? { decorated: 1 } : {}), ...(f.kind === "method" ? { method: 1 } : {}) } });
@@ -385,6 +388,10 @@ export class RepoAnalyzer {
     }
   }
   apiAll.sort((a, b) => a.dir.localeCompare(b.dir) || a.file.localeCompare(b.file) || a.line - b.line);
+  const trace = py.available ? buildCallGraph({
+    files: parsed.filter((p) => p.py && !p.py.error && !p.archive).map((p) => ({ rel: p.rel, py: p.py!, role: nodes.get(p.rel)?.role ?? null })),
+    idx, endpoints: apiAll, ensureExternal, stdlib: py.stdlib, fnIds,
+  }) : undefined;
 
   const qualityReport = computeStructure(nodes, edges, parsed, apiAll);
 
@@ -410,7 +417,7 @@ export class RepoAnalyzer {
       repo: repoName, root, commit: git(root, ["rev-parse", "HEAD"]), generatedAt: new Date().toISOString(),
       analyzerVersion: ANALYZER_VERSION, configHash: configHash(cfg), defaultView,
       serviceCount: productServices.length, services: productServices, zones, languages, unparsable,
-      toolReports: { pytest: "none", coverage: "none" }, api: apiAll.slice(0, 3000), notes: [...new Set(notes)].slice(0, 50),
+      toolReports: { pytest: "none", coverage: "none" }, api: apiAll.slice(0, 3000), ...(trace && trace.callCount ? { trace } : {}), notes: [...new Set(notes)].slice(0, 50),
     },
     nodes: sortedNodes, edges: sortedEdges, issues: issues.sort((a, b) => a.id.localeCompare(b.id)),
   };

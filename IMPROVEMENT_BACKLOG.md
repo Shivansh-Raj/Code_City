@@ -39,3 +39,9 @@
 - [x] onboarding legend card (cycle 46)
 - [x] time-of-day lighting (cycle 48); weather effects intentionally skipped (noise, no data meaning)
 - Flat single-district repos show 0 roads though file imports exist; consider intra-district roads.
+
+## Round 2 (user list)
+A visual: A1 color variety, A2 selection arcs + bundling, A3 label LOD, A4 panel redesign, A5 ground/bloom/DoF, A6 risk heat + top-10 open default, A7 minimap viewport+click-to-fly, A8 timeline markers/animated growth.
+B trace: B1 entry points, B2 AST call graph (py first, then tree-sitter langs), B3 pulse animation + controls, B4 dashed unknown jumps (never invent), B5 recorded trace replay (sandbox rules).
+C analysis: blast radius, ghosting dead/orphans, diff of two commits, district summaries, FPS auto-degrade. (Already done: cycles highlight, hotspots, color-blind, reduced motion, static export.)
+Order: B first (new capability), then A, then C leftovers.
