@@ -82,3 +82,5 @@ Cycle 40 (security: escaped repo-controlled strings in tooltip/toast/bookmark/HU
 Cycle 41 (server hardening: Host check vs DNS rebinding, Origin check on POST and WebSocket) DONE. Cycle 42 = open.
 
 Cycle 42 (git hardening: analyzed repo's .git/config can no longer execute programs) DONE. Cycle 43 = open.
+
+Cycle 43 (symlinks never followed) DONE. Cycle 44 = open.

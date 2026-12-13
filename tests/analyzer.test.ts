@@ -120,3 +120,17 @@ describe("zones with their own manifest", () => {
     expect(roles.get("web")).toBe("product"); expect(roles.get("misc2")).toBe("aux");
   });
 });
+
+describe("symlinks", () => {
+  it("are not followed, so files outside the repo are never read", async () => {
+    const fs = await import("node:fs"); const path = await import("node:path");
+    const { RepoAnalyzer } = await import("../src/analyzer/analyze.js");
+    const { makeRepo, rm } = await import("./helpers.js");
+    const repo = makeRepo({ "a.py": "x = 1\n" });
+    try {
+      fs.symlinkSync("/etc/passwd", path.join(repo, "pw.py")); fs.symlinkSync(repo, path.join(repo, "loop"));
+      const a = new RepoAnalyzer(repo); a.refresh();
+      expect(a.build().nodes.filter((n) => n.kind === "file").map((n) => n.id)).toEqual(["a.py"]);
+    } finally { rm(repo); }
+  });
+});

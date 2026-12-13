@@ -57,7 +57,9 @@ export function listFiles(root: string, ignoreGlobs: string[]): WalkResult {
     walk(root);
   }
   // lock files we read for dependency versions stay visible (as archive lots) even though the default ignore hides them as noise
-  files = files.filter((f) => (!ignored(f) || keepLock(f)) && fs.existsSync(path.join(root, f)));
+  // symlinks are never followed: one pointing outside the repo (e.g. to /etc/passwd or ~/.ssh) would be read and analyzed as if it were the repo's own file
+  const isRealFile = (f: string) => { try { return !fs.lstatSync(path.join(root, f)).isSymbolicLink(); } catch { return false; } };
+  files = files.filter((f) => (!ignored(f) || keepLock(f)) && isRealFile(f));
   files = [...new Set(files)].sort();
   return { files, usedGit };
 }
