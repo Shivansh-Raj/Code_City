@@ -64,3 +64,4 @@
 - c77: blast radius.
 - c78: ghost mode.
 - c79: commit compare.
+- c80: fps indicator + auto-degrade.

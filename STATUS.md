@@ -156,3 +156,5 @@ Cycle 77 (C: blast radius. src/blast.ts (importers BFS, cycle safe, product/test
 Cycle 78 (C: ghost mode layer: product files nothing imports or holding never-referenced names fade to ghosts (darker, fewer lit windows), the rest brighten slightly; screenshot c78) DONE. Cycle 79 = diff of two commits.
 
 Cycle 79 (C: compare two points in history: pick any sampled commit, see net files added/changed/removed between it and the point on screen (composed from the recorded diffs), 'highlight changes' lights those files; scripts/cmpshot.mjs; screenshot c79; limitation: sampled commits only, file level) DONE. Cycle 80 = FPS/quality indicator with auto-degrade.
+
+Cycle 80 (C: FPS/quality indicator bottom-left (click toggles low quality); sustained <24 fps for 3 s switches to low-quality mode once with a toast, never in automated browsers; 110 green) DONE. Cycle 81 = Trace for JS/TS/Go via tree-sitter, or district summaries.

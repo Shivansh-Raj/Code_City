@@ -788,12 +788,27 @@ function buildCity(graph: Graph, layout: Layout) {
 
   if (!layout.stats.buildings) { const m = document.createElement("div"); m.className = "panel"; m.style.cssText = "left:50%;top:45%;transform:translate(-50%,-50%);text-align:center;max-width:420px;font-size:13px;z-index:5"; m.innerHTML = `<b>Nothing to draw yet</b><div class="k" style="margin-top:6px">No analyzable source files were found${graph.meta.unparsable.length ? ` (${graph.meta.unparsable.length} could not be parsed)` : ""}. Non-code files appear as flat lots, if any. Add or edit a source file and the city will grow live.</div>`; document.body.appendChild(m); }
   addEventListener("resize", resize); resize();
+  // ---- frame-rate indicator with auto-degrade: sustained < 24 fps switches to the low-quality mode once (never back, never in automated browsers)
+  const fpsEl = document.createElement("div"); fpsEl.id = "fps"; fpsEl.title = "frame rate; click to toggle low-quality mode"; document.body.appendChild(fpsEl);
+  let fpsN = 0, fpsT0 = performance.now(), slowSecs = 0, autoLow = false;
+  const fpsTick = () => {
+    fpsN++; const now = performance.now();
+    if (now - fpsT0 < 1000) return;
+    const fps = Math.round((fpsN * 1000) / (now - fpsT0)); fpsN = 0; fpsT0 = now;
+    const low = !bloomOn;
+    fpsEl.textContent = `${fps} fps · ${low ? "low quality" : "high quality"}${autoLow ? " (auto)" : ""}`;
+    fpsEl.style.color = fps >= 45 ? "#7dd3c0" : fps >= 24 ? "#c9d4f0" : "#f0c36a";
+    slowSecs = fps < 24 && !low ? slowSecs + 1 : 0;
+    if (slowSecs >= 3 && !navigator.webdriver) { slowSecs = 0; autoLow = true; const c = $<HTMLInputElement>("l-low"); c.checked = true; c.dispatchEvent(new Event("change")); toast("slow frame rate: switched to <b>low-quality mode</b> (bloom off, 1× pixels). Untick it under Layers to go back."); }
+  };
+  fpsEl.onclick = () => { const c = $<HTMLInputElement>("l-low"); c.checked = !c.checked; c.dispatchEvent(new Event("change")); autoLow = false; };
   const clock = new THREE.Clock(); let frame = 0, last = 0;
   renderer.setAnimationLoop(() => {
     const t = clock.getElapsedTime(), dt = Math.min(0.1, t - last); last = t; uTime.value = prefs.calm ? 0 : t;
     if (anim) { const k = Math.min(1, (performance.now() - anim.t0) / anim.dur), e = easeInOut(k); camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.s0, anim.s1, e); if (k >= 1) anim = null; }
     stepAnim(dt);
     tracer.update(dt);
+    fpsTick();
     controls.update(); if ((frame++ & 7) === 0) drawMap();
     // label collision avoidance: every few frames, bigger labels claim screen space first; overlapped ones fade out
     if ((frame & 3) === 1 && labels.length) {
