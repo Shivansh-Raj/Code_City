@@ -528,6 +528,16 @@ function buildCity(graph: Graph, layout: Layout) {
     else if (k === "k") { const c = $<HTMLInputElement>("l-hc"); c.checked = !c.checked; c.dispatchEvent(new Event("change")); }
     else if (k === "c") { modeIdx = (modeIdx + 1) % modes.length; ctx.setColorMode(modes[modeIdx]); const sel = document.getElementById("f-color") as HTMLSelectElement | null; if (sel) sel.value = modes[modeIdx]; toast(`color: ${modes[modeIdx]}`); }
   });
+  // first-visit welcome card (skipped for automated browsers so tests and screenshots stay clean)
+  try {
+    if (!navigator.webdriver && !localStorage.getItem("cc:welcomed")) {
+      const w = document.createElement("div"); w.className = "panel"; w.id = "welcome";
+      w.style.cssText = "left:50%;bottom:120px;transform:translateX(-50%);width:min(520px,92vw);z-index:8;font-size:12.5px";
+      w.innerHTML = `<b>How to read this city</b><div style="margin:6px 0 8px;line-height:1.5">A <b>building</b> is a file (taller = more code), a <b>district</b> is a directory, lit <b>windows</b> are functions, <b>roads</b> are imports, <b>bridges</b> lead to outside packages and systems. <span style="color:var(--high,#ff5a4d)">Amber and red mean risk, nothing else.</span> Click a building for details, press <b>/</b> to search, <b>U</b> for a guided tour, <b>?</b> for all shortcuts.</div><button id="welcome-ok" style="background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 12px;cursor:pointer">got it</button>`;
+      document.body.appendChild(w);
+      $("welcome-ok").onclick = () => { w.remove(); try { localStorage.setItem("cc:welcomed", "1"); } catch { /* private mode */ } };
+    }
+  } catch { /* storage unavailable */ }
   setTimeout(() => { if (!localStorage.getItem("cc:hint")) { toast("press <b>?</b> for keyboard shortcuts"); try { localStorage.setItem("cc:hint", "1"); } catch { /* ignore */ } } }, 2500);
 
   // ---- insight tabs: one tab per analysis panel, with a count badge; empty panels are hidden -----------------
