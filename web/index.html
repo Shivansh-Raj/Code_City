@@ -5,11 +5,23 @@
   html,body{margin:0;height:100%;background:#05070d;color:#cfd8ea;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
   #c{position:fixed;inset:0;width:100%;height:100%;display:block}
   .panel{position:fixed;background:rgba(10,14,26,.78);border:1px solid rgba(120,150,220,.18);border-radius:10px;padding:10px 14px;backdrop-filter:blur(6px)}
-  #hud{top:14px;left:14px;min-width:210px;max-width:300px;overflow-wrap:anywhere}
+  #hud{top:14px;left:14px;overflow-wrap:anywhere}
   #hud h3{font-size:12px;margin:8px 0 3px;color:#9fb3d9}
   #deps h3{font-size:12px;margin:8px 0 3px;color:#9fb3d9}
   #tt button{background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:2px 9px;cursor:pointer}
-  #hud > button{font-size:11.5px!important;padding:2px 7px!important;margin:0 4px 6px 0!important}
+  #hud{padding:12px 14px 14px;width:292px;box-sizing:border-box}
+  .tb{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:2px 0 10px}
+  .tb button{background:#12203f;color:#d7e7ff;border:1px solid #2a4a8a;border-radius:7px;padding:6px 8px;cursor:pointer;font:12px inherit;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tb button:hover{background:#18305c;border-color:#3d68b8}
+  .tb .wide{grid-column:1 / -1;font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 4px}
+  .stats div{background:rgba(120,150,220,.08);border:1px solid rgba(120,150,220,.14);border-radius:7px;padding:5px 7px;line-height:1.15}
+  .stats b{display:block;font-size:15px;color:#e8f0ff}
+  .stats span{font-size:10.5px;opacity:.65}
+  .stats .risk b{color:#ff8a4a}
+  #hud .meta{font-size:11px;opacity:.55;margin:2px 0 8px}
+  #hud details{margin:2px 0}
+  #hud details > summary{padding:5px 2px;border-top:1px solid rgba(120,150,220,.12)}
   .summary{margin:8px 0;padding:7px 9px;border-left:3px solid #3a6ad0;background:#0f1a36;border-radius:4px;font-size:12.5px;line-height:1.5;color:#d6e2ff}
   #bms{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 6px}
   #bms button{background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:2px 8px;cursor:pointer;font-size:11.5px}
@@ -18,7 +30,9 @@
   #help{left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;max-width:560px;cursor:pointer}
   #help .kb{line-height:1.9;font-size:13px} #help b{background:#16264a;border:1px solid #2f4a86;border-radius:4px;padding:0 6px}
   @media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
-  #tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+  #tabs{display:flex;flex-wrap:nowrap;gap:4px;margin-top:8px;overflow-x:auto;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 92%,transparent)}
+  #tabs::-webkit-scrollbar{display:none}
+  #tabs button{flex:0 0 auto}
   #tabs button{background:#101a33;color:#aab8d8;border:1px solid #243a6a;border-radius:12px;padding:2px 9px;font-size:11.5px;cursor:pointer}
   #tabs button b{color:#8fd0ff;font-weight:600}
   #tabs button.on{background:#1b2f5e;color:#fff;border-color:#4a78d0}
@@ -28,7 +42,7 @@
   #hud .row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   #hud .row i{white-space:nowrap}
   #deps .row{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-size:12px}
-  #tabs{position:sticky;top:-10px;z-index:2;background:rgba(10,14,26,.92);padding:4px 0}
+  #tabs{position:sticky;top:-12px;z-index:2;background:rgba(10,14,26,.95);padding:6px 0}
   #trace .row{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-size:12px;padding:2px 6px;border-radius:5px}
   #trace .row:hover{background:rgba(120,150,220,.12)}
   #trace .row.on{background:rgba(103,232,249,.16);outline:1px solid rgba(103,232,249,.35)}
@@ -41,7 +55,6 @@
   #trace .hop.inferred span{color:#c4b5fd}
   #trace .hop.unknown span{color:#cbd5e1;font-style:italic}
   #trace .hop.external span{color:#a78bfa}
-  #hud{max-height:calc(100vh - 28px);overflow-y:auto}
   #hud h1{font-size:15px;margin:0 0 4px;letter-spacing:.04em}
   #hud .sub{opacity:.65;font-size:12px;margin-bottom:8px}
   #hud label{display:block;margin:2px 0;cursor:pointer;font-size:12px}
@@ -49,7 +62,7 @@
   #tip b{color:#fff}
   #tip .k{opacity:.6}
   #legend{top:14px;right:14px;max-height:calc(100vh - 28px);overflow:auto;font-size:11.5px;min-width:200px}
-  #hud{max-height:calc(100vh - 290px);overflow:auto}
+  #hud{overflow:auto}
   summary{cursor:pointer;font-weight:600;margin:4px 0}
   #legend div{display:flex;align-items:center;gap:8px;margin:1px 0}
   #legend i{width:12px;height:12px;border-radius:3px;display:inline-block}

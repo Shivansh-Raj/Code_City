@@ -457,19 +457,22 @@ function buildCity(graph: Graph, layout: Layout) {
 
   // ---- HUD, layers, legend ---------------------------------------------------------------------
   const m = graph.meta;
-  $("hud").innerHTML = `<h1>${escH(m.repo.toUpperCase())} <span id="live" title="live update stream"></span></h1><div class="sub" id="hudstats"></div>
-    <button id="viewtoggle" style="margin:4px 0 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer"></button>
-    <button id="ttbtn" title="scrub through the repo's git history" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">⏱ time travel</button>
-    <button id="guide" title="step through the notable findings of this repo" style="margin:0 0 6px 0;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">🧭 guided tour</button>
-    <button id="heatbtn" title="colour buildings by risk: a heat-map of where the trouble is (H)" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">🌡 risk heat</button>
-    <button id="shot" title="save the current view as a PNG" style="margin:0 0 6px 6px;background:#12203f;color:#cfe;border:1px solid #2a4a8a;border-radius:5px;padding:3px 8px;cursor:pointer">📷 save PNG</button>
+  $("hud").innerHTML = `<h1>${escH(m.repo.toUpperCase())} <span id="live" title="live update stream"></span></h1><div id="hudstats"></div>
+    <div class="tb">
+      <button id="viewtoggle" class="wide"></button>
+      <button id="ttbtn" title="scrub through the repo's git history">⏱ Time travel</button>
+      <button id="guide" title="step through the notable findings of this repo">🧭 Guided tour</button>
+      <button id="heatbtn" title="colour buildings by risk: a heat-map of where the trouble is (H)">🌡 Risk heat</button>
+      <button id="shot" title="save the current view as a PNG">📷 Save PNG</button>
+    </div>
     <details><summary>Layers</summary>
     ${[["l-roads", "roads (product import coupling)", true], ["l-tests", "roads from tests", false], ["l-aux", "roads from scripts / audit", false], ["l-bridges", "bridges: third-party + runtime systems", true], ["l-std", "bridges: standard library", false],
       ["l-island", "outer island", true], ["l-gates", "gates (exposed HTTP routes)", true], ["l-damage", "damage (smoke, sparks) + beacons", true], ["l-heat", "risk heat-map", false], ["l-arch", "non-code (archive) lots", false], ["l-cx", "height = complexity (default: size)", false], ["l-low", "low-quality mode", false], ["l-cb", "color-blind-safe risk colors", false], ["l-hc", "high-contrast interface (K)", false], ["l-calm", "reduced motion", false]]
       .map(([id, t, on]) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${t}</label>`).join("")}</details>`;
   const renderStats = () => {
     const nHigh = graph.nodes.filter((n) => n.kind === "file" && n.role === "product" && n.risk && n.risk.level !== "healthy" && n.risk.level !== "watch").length;
-    $("hudstats").innerHTML = `${layout.stats.buildings} buildings · ${layout.stats.districts} districts<br>${layout.world.roads.filter((r) => r.cls === "product").length} district roads · ${graph.edges.filter((e) => e.kind === "import").length} file imports<br>${layout.world.bridges.length} bridges · ${nHigh} high-risk product files<br>commit ${graph.meta.commit?.slice(0, 8) ?? "n/a"} · ${isServiceView ? "service" : "file"}-level view`;
+    const cell = (n: number | string, l: string, cls = "") => `<div class="${cls}"><b>${n}</b><span>${l}</span></div>`;
+    $("hudstats").innerHTML = `<div class="stats">${cell(layout.stats.buildings, "buildings")}${cell(layout.stats.districts, "districts")}${cell(nHigh, "high-risk", nHigh ? "risk" : "")}${cell(layout.world.roads.filter((r) => r.cls === "product").length, "district roads")}${cell(graph.edges.filter((e) => e.kind === "import").length, "file imports")}${cell(layout.world.bridges.length, "bridges")}</div><div class="meta">commit ${graph.meta.commit?.slice(0, 8) ?? "n/a"} · ${isServiceView ? "service" : "file"}-level view</div>`;
   };
   renderStats();
   // screenshot: render, then read the canvas in the same task (the drawing buffer is cleared after compositing)
@@ -479,7 +482,7 @@ function buildCity(graph: Graph, layout: Layout) {
     if (bloomOn) composer.render(); else renderer.render(scene, camera);
     canvas.toBlob((b) => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${graph.meta.repo}-city.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/png");
   };
-  const vt = $("viewtoggle"); vt.textContent = isServiceView ? "view: service-level  ⇄  switch to file-level" : "view: file-level  ⇄  switch to service-level";
+  const vt = $("viewtoggle"); vt.textContent = isServiceView ? "service view  ⇄  file view" : "file view  ⇄  service view";
   vt.onclick = () => { const u = new URL(location.href); u.searchParams.set("view", isServiceView ? "file" : "service"); location.href = u.toString(); };
   const on = (id: string, fn: (v: boolean) => void) => { $<HTMLInputElement>(id).onchange = (e) => fn((e.target as HTMLInputElement).checked); };
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); bloom.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
@@ -507,8 +510,11 @@ function buildCity(graph: Graph, layout: Layout) {
     + `<div style="opacity:.55;margin-top:4px">${isServiceView ? "building = service (own files)" : "building = file"} · height ∝ √SLOC · lit windows ≈ functions<br>roads = import coupling (exact); faint bridges = inferred<br>tests/aux drawn at reduced scale</div></details>`;
 
   $("hud").appendChild($("filters"));
-  const tabs = document.createElement("div"); tabs.id = "tabs"; $("hud").appendChild(tabs);
-  const panes = document.createElement("div"); panes.id = "panes"; $("hud").appendChild(panes);
+  const tabs = document.createElement("div"); tabs.id = "tabs"; $("hud").insertBefore(tabs, $("hud").querySelector("details"));
+  const panes = document.createElement("div"); panes.id = "panes"; tabs.after(panes);
+  // the HUD never runs under the bottom-left stack (top-10 + minimap): its height follows the space above that stack
+  const fitHud = () => { const top = $("top10").getBoundingClientRect().top; $("hud").style.maxHeight = `${Math.max(180, top - 14 - 10)}px`; };
+  new ResizeObserver(fitHud).observe($("top10")); addEventListener("resize", fitHud); fitHud();
   for (const id of ["trace", "people", "quality", "api", "deps", "infra", "env", "data", "docs", "secrets"]) { const dp = document.createElement("div"); dp.id = id; dp.className = "pane"; panes.appendChild(dp); }
   initSearch(ctx); initTop10(ctx); initFilters(ctx); initDeps(ctx); initApi(ctx); initSecrets(ctx); initInfra(ctx); initEnv(ctx); initData(ctx); initDocs(ctx); initQuality(ctx); initPeople(ctx); initTrace(ctx);
   let drawMapState = initMinimap(ctx, (n) => colorOf(n), (x, z) => flyTo(new THREE.Vector3(x, 0, z), span * 0.45));
@@ -524,7 +530,7 @@ function buildCity(graph: Graph, layout: Layout) {
   type BM = { name: string; p: number[]; t: number[] };
   const bmKey = `cc:bm:${graph.meta.repo}`;
   let bms: BM[] = []; try { bms = JSON.parse(localStorage.getItem(bmKey) ?? "[]"); } catch { bms = []; }
-  const bmHost = document.createElement("div"); bmHost.id = "bms"; $("hud").insertBefore(bmHost, $("hud").querySelector("details"));
+  const bmHost = document.createElement("div"); bmHost.id = "bms"; $("hud").insertBefore(bmHost, $("tabs"));
   const flyToView = (b: BM) => { anim = { t0: performance.now(), dur: prefs.calm ? 1 : 900, p0: camera.position.clone(), p1: new THREE.Vector3(...b.p), s0: controls.target.clone(), s1: new THREE.Vector3(...b.t) }; };
   const renderBms = () => {
     bmHost.innerHTML = `<button id="bm-add" title="save the current camera view (B)">★ save view</button>` + bms.map((b, i) => `<span class="bm"><a href="#" data-bm="${i}" title="go to view ${i + 1}">${i + 1}. ${escH(b.name)}</a><u data-del="${i}" title="delete">×</u></span>`).join("");
