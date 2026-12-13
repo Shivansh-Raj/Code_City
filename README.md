@@ -4,6 +4,20 @@ A live 3D night-city of a software repository. Every building, road and flickeri
 
 ![overview](docs/img/city-overview.png)
 
+## Features
+
+- **The city:** file = building (height from size or complexity), directory = district, function = window, import = road, external dependency = bridge to an outer island. Risk is the only thing that glows amber or red.
+- **Risk and quality:** a documented risk formula (churn, complexity, size, secrets, test links), dead-name and orphan "ghost" mode, import cycles in hot pink, duplicate code, large files, risk heat map.
+- **Request trace:** pick an entry point (HTTP route, `__main__`, CLI, JS entry) and watch a pulse follow the static call graph building to building with file:line. Exact, inferred, unknown and external hops look different; nothing is invented. Python and JS/TS.
+- **Blast radius:** select a file to light everything that depends on it, with count-labelled import roads.
+- **Time travel:** scrub from an empty city through up to 24 commits, with commit ticks and a compare view between two points in history.
+- **Insight tabs:** Trace, People (key-person files), Structure, API surface, Deps, Env, Data, Docs, Secrets (file:line only, never values).
+- **Live:** a file watcher pushes diffs; buildings rise, crumble and shift without moving the camera.
+- **Home page:** `npx code-city` with no arguments opens saved cities or builds one from a path, name or GitHub URL (asks before cloning).
+- **Sharing and access:** single-file static HTML export, color-blind-safe palette, reduced-motion mode, FPS indicator with auto-degrade.
+- **Safe by design:** the analyzed repo is read-only and its code is parsed, never executed; the local server only answers loopback requests.
+- **Languages:** Python (exact, stdlib `ast`), JS/TS/TSX, Go, Java, Rust, C/C++, C#, Ruby, PHP and shell (tree-sitter), others approximate.
+
 ## Setup and usage
 
 ```bash
