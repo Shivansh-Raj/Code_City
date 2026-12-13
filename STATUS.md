@@ -84,3 +84,5 @@ Cycle 41 (server hardening: Host check vs DNS rebinding, Origin check on POST an
 Cycle 42 (git hardening: analyzed repo's .git/config can no longer execute programs) DONE. Cycle 43 = open.
 
 Cycle 43 (symlinks never followed) DONE. Cycle 44 = open.
+
+Cycle 44 (ReDoS probe clean; docs/FINAL_REPORT.md written for the wake-up report) DONE. Cycle 45 = open.
