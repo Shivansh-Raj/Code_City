@@ -158,3 +158,5 @@ Cycle 78 (C: ghost mode layer: product files nothing imports or holding never-re
 Cycle 79 (C: compare two points in history: pick any sampled commit, see net files added/changed/removed between it and the point on screen (composed from the recorded diffs), 'highlight changes' lights those files; scripts/cmpshot.mjs; screenshot c79; limitation: sampled commits only, file level) DONE. Cycle 80 = FPS/quality indicator with auto-degrade.
 
 Cycle 80 (C: FPS/quality indicator bottom-left (click toggles low quality); sustained <24 fps for 3 s switches to low-quality mode once with a toast, never in automated browsers; 110 green) DONE. Cycle 81 = Trace for JS/TS/Go via tree-sitter, or district summaries.
+
+Cycle 81 (static export verified with the new features: trace tab, player and hop list work from file:// with 0 errors (150 hops capped); scripts/statictrace.mjs; export 3.4 -> 4.0 MB because of meta.trace) DONE. Cycle 82 = trace for JS/TS.

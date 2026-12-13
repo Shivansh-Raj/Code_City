@@ -65,3 +65,4 @@
 - c78: ghost mode.
 - c79: commit compare.
 - c80: fps indicator + auto-degrade.
+- c81: static export check.
