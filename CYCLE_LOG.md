@@ -73,3 +73,4 @@ c85: clone confirmation; vitest include tests/ only (a clone's tests had been pi
 c86: home page script had a quote bug (page JS failed to parse, so Build city did nothing); fixed + parse test. 113 green.
 c87: time travel frame 0 = empty city.
 c88: fix search crash for host-less outbound API entries (found on horizon-rust/horizon, 13k files).
+c89: trailer.
