@@ -138,3 +138,5 @@ Cycle 68 (REQUEST TRACE step 2: Trace tab + 3D player. Entry list, play/pause/st
 Cycle 69 (A6: Top-10 riskiest open by default when the window is tall enough, state sticks; visible 'risk heat' button in the HUD toggling the heat layer; screenshot c69) DONE. Cycle 70 = A2 selection-based arcs.
 
 Cycle 70 (A2: roads and bridges are faint in the overview (0.4x opacity, half-strength particles); selecting a building/district/package lights its connections (1.9x) with import/use count labels on the 10 strongest and fades the rest to 8%; screenshots c70a/c70b) DONE. Cycle 71 = A4 side panel redesign.
+
+Cycle 71 (stability: commit 2278f97 went in with 3 browser tests red under parallel load (my chained commit did not gate on the result). Cause: too many software-GL browsers at once + a duplicate test port. Fix: vitest.config maxWorkers 3, unique port for smoke; 108 green twice in a row) DONE. Cycle 72 = A4 side panel redesign.

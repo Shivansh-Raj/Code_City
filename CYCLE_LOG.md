@@ -55,3 +55,4 @@
 - c68: trace UI + player.
 - c69: top10 default open + heat button.
 - c70: selection-based arcs + counts.
+- c71: test stability fix.

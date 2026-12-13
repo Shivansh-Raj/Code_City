@@ -80,7 +80,7 @@ describe.skipIf(!fs.existsSync(path.resolve("web/dist/index.html")))("empty repo
     const { chromium } = await import("playwright");
     const repo = makeRepo({ "README.md": "hi\n" });
     const city = new LiveCity(new RepoAnalyzer(repo)); city.init();
-    const s = await startServer(city, 4195);
+    const s = await startServer(city, 4236);
     const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
     try {
       const page = await browser.newPage(); const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
