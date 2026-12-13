@@ -39,6 +39,10 @@ export function makeBuildingMaterial(): { material: THREE.MeshStandardMaterial; 
       .replace("#include <color_fragment>", `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, heatColor(vInfo.y) * 0.85, uHeat);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        { // rim light: a cool edge glow on silhouettes so towers separate from the dark ground and fog (never amber/red)
+          float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+          totalEmissiveRadiance += mix(vec3(0.28, 0.5, 1.0), diffuseColor.rgb, 0.45) * rim * 0.30;
+        }
         totalEmissiveRadiance += (vec3(0.25, 0.7, 1.0) * max(vInfo.w, 0.0) + vec3(1.0, 0.18, 0.1) * max(-vInfo.w, 0.0)) * 0.9; // live-change pulse (cyan = new/edited, red = deleted)
         {
           vec3 n = normalize(vON);

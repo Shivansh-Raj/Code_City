@@ -146,3 +146,5 @@ Cycle 72 (A4 side panel: padded fixed-width HUD, stat grid (buildings/districts/
 Cycle 73 (A7: minimap shows the camera's ground footprint as a polygon, re-bakes when the colour mode changes so it matches the city, pointer cursor + click-to-fly; A3 label LOD was done in earlier cycles (span-scaled district/landmark labels, screen-space collision avoidance, far fade)) DONE. Cycle 74 = A1 colour variety.
 
 Cycle 74 (A1: 14-hue service palette (sky, violet, teal, lilac, mint, indigo, cyan, purple, sea-green, periwinkle...), no amber/red/hot pink; legend follows automatically; screenshot c74) DONE. Cycle 75 = A5 ground/bloom/rim.
+
+Cycle 75 (A5: cool rim light on building silhouettes (never amber/red); fog, bloom, horizon glow and grid already existed; NOT done: planar reflections and depth of field (cost vs. label legibility), logged in backlog) DONE. Cycle 76 = A8 timeline markers + animated growth.

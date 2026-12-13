@@ -45,3 +45,4 @@ A visual: A1 color variety, A2 selection arcs + bundling, A3 label LOD, A4 panel
 B trace: B1 entry points, B2 AST call graph (py first, then tree-sitter langs), B3 pulse animation + controls, B4 dashed unknown jumps (never invent), B5 recorded trace replay (sandbox rules).
 C analysis: blast radius, ghosting dead/orphans, diff of two commits, district summaries, FPS auto-degrade. (Already done: cycles highlight, hotspots, color-blind, reduced motion, static export.)
 Order: B first (new capability), then A, then C leftovers.
+- A5 leftovers: ground reflections (needs mirrored instanced pass) and selection depth-of-field (blurs labels); revisit only if frame budget allows.
