@@ -147,6 +147,21 @@ export function initEnv(ctx: UiCtx) {
   host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
 }
 
+/** Data panel: tables defined vs referenced (static SQL patterns, inferred) and migration files. */
+export function initData(ctx: UiCtx) {
+  const host = document.getElementById("data"); if (!host) return;
+  const d = ctx.graph.meta.data;
+  const wasOpen = (host.querySelector("details") as HTMLDetailsElement | null)?.open ?? false;
+  if (!d) { host.innerHTML = ""; return; }
+  const row = (t: (typeof d.tables)[number]) => { const loc = (t.defined[0] ?? t.refs[0])!; const w = t.refs.filter((r) => r.op === "write").length; return `<div class="row" data-go="${esc(loc.file)}"><span>${esc(t.name)}</span><i class="k">${t.defined.length ? "def " : ""}${t.refs.length - w}r/${w}w · ${esc(loc.file.split("/").pop()!)}:${loc.line}</i></div>`; };
+  const group = (title: string, st: string) => { const l = d.tables.filter((t) => t.status === st); return `<h3>${title} (${l.length})</h3>${l.slice(0, 20).map(row).join("") || '<div class="k">none</div>'}`; };
+  host.innerHTML = `<details ${wasOpen ? "open" : ""}><summary>Data (${d.tables.length} tables, ${d.migrations.length} migrations)</summary>
+    ${group("Defined and used", "defined+used")}${group("Defined, no reference seen", "defined-only")}${group("Referenced, no definition seen", "used-only")}
+    <h3>Migrations (${d.migrations.length})</h3>${d.migrations.slice(0, 15).map((m) => `<div class="row" data-go="${esc(m.file)}"><span>${esc(m.file.split("/").pop()!)}</span><i class="k">${esc(m.file.split("/").slice(0, -1).join("/").slice(-30))}</i></div>`).join("") || '<div class="k">none</div>'}
+    <div class="k">Inferred from SQL text patterns (DDL, __tablename__, SELECT/INSERT/UPDATE/DELETE strings). ORMs and dynamic SQL are missed.</div></details>`;
+  host.querySelectorAll<HTMLElement>("[data-go]").forEach((e) => (e.onclick = () => ctx.go(e.dataset.go!)));
+}
+
 /** API surface panel: routes the repo exposes, CLI commands, scheduled jobs and outbound hosts, each with file:line. */
 export function initApi(ctx: UiCtx) {
   const host = document.getElementById("api"); if (!host) return;
@@ -209,6 +224,7 @@ export function initSearch(ctx: UiCtx) {
   }
   for (const d of m.deps?.declared ?? []) if (d.direct) items.push({ id: has(`ext:thirdparty:${d.name}`) ? `ext:thirdparty:${d.name}` : d.usedBy[0] ?? d.manifest, label: d.name, sub: `dependency${d.version ? " " + d.version : ""} · ${d.usage === "not-seen" ? "no import seen" : d.scope}`, key: d.name.toLowerCase() });
   for (const v of m.env ?? []) { const loc = (v.reads[0] ?? v.declared[0])!; items.push({ id: loc.file, label: v.name, sub: `env · ${loc.file.split("/").pop()}:${loc.line}`, key: v.name.toLowerCase() }); }
+  for (const t of m.data?.tables ?? []) { const loc = (t.defined[0] ?? t.refs[0])!; items.push({ id: loc.file, label: t.name, sub: `table · ${loc.file.split("/").pop()}:${loc.line}`, key: t.name }); }
   for (const i of m.infra ?? []) items.push({ id: i.file, label: i.name, sub: `${i.kind} · ${i.file.split("/").pop()}:${i.line}`, key: i.name.toLowerCase() });
   const input = $<HTMLInputElement>("search"), box = $("results");
   let cur: Item[] = [];

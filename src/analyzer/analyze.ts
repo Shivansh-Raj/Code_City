@@ -13,6 +13,7 @@ import { findCycles, findDuplicates, windowHashes, type QualityReport } from "./
 import { analyzePeople } from "./people.js";
 import { scanInfra } from "./infra.js";
 import { scanEnv } from "./env.js";
+import { scanData } from "./sql.js";
 import { scanApi, type Endpoint } from "./api.js";
 import { analyzeTree, treeSitterReady } from "./treesitter.js";
 import { buildImportCtx, resolveImport } from "./imports.js";
@@ -421,6 +422,7 @@ export class RepoAnalyzer {
     for (const f of codeFiles) for (const seg of f.replace(/\.py$/, "").split("/")) firstParty.add(seg);
     graph.meta.quality = qualityReport;
     graph.meta.env = scanEnv(root, parsed.map((p) => p.rel));
+    { const d = scanData(root, parsed.map((p) => p.rel)); if (d) graph.meta.data = d; }
     graph.meta.infra = scanInfra(root, parsed.map((p) => p.rel)).slice(0, 2000);
     graph.meta.deps = analyzeDeps(root, parsed.map((p) => p.rel), uses, zoneOf, firstParty);
   }
