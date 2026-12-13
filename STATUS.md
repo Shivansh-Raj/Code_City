@@ -54,3 +54,5 @@ Cycle 26 (test-to-code static links, untested list) DONE. Cycle 27 = perf re-che
 Cycle 27 (service view reloads on change; perf re-check OK) DONE. Cycle 28 = static export includes new tabs? verify; then weather/time-of-day.
 
 Cycle 28 (docs-to-code links, unresolved path mentions) DONE. Cycle 29 = static export check with all new tabs; weather/time-of-day only if time.
+
+Cycle 29 (static export verified with all tabs + landmark labels for riskiest/most-imported/API-entry files) DONE. Cycle 30 = open.

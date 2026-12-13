@@ -277,6 +277,15 @@ function buildCity(graph: Graph, layout: Layout) {
       const col = new THREE.Color(colors.get(id.split("/")[0]) ?? "#94a3b8").lerp(new THREE.Color("#ffffff"), 0.4).getStyle();
       label(id.split("/").pop()!, e.rect.x + e.rect.w / 2, e.rect.z + e.rect.d / 2, hgt, col, maxH(id));
     }
+    // landmarks: the few files worth finding at a glance (riskiest, most imported, first HTTP entry), each named above its roof
+    if (!isServiceView) {
+      const prod = graph.nodes.filter((n) => n.kind === "file" && !n.archive && n.role === "product" && layout.entries[n.id]?.kind === "building");
+      const picks = new Set<string>();
+      for (const n of [...prod].filter((x) => x.risk && x.risk.score >= 35).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 3)) picks.add(n.id);
+      for (const n of [...prod].sort((a, b) => (b.metrics.fanIn ?? 0) - (a.metrics.fanIn ?? 0)).slice(0, 2)) if ((n.metrics.fanIn ?? 0) >= 5) picks.add(n.id);
+      const entry = (graph.meta.api ?? []).find((a) => a.dir === "in" && a.kind === "http" && layout.entries[a.file]?.kind === "building"); if (entry) picks.add(entry.file);
+      for (const id of picks) { const e = layout.entries[id]; label(id.split("/").pop()!, e.rect.x + e.rect.w / 2, e.rect.z + e.rect.d / 2, 1.6, "#e2e8f0", heightOf(e) + 0.5); }
+    }
   };
   rebuildDistricts();
 
