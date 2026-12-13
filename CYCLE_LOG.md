@@ -16,3 +16,4 @@
 - c29: static export re-verified via file:// (8 tabs, tour, 0 errors); landmark labels above up to 6 notable roofs (collision-managed)
 - c30: perf on node_modules/three; minified files skipped; tree-sitter walk 2x faster with identical output
 - c31: reviewed node_modules/three: dead names 142 -> 1 after skipping exported/method/Go-capitalised (library API invisible to name search)
+- c32: three.js city review: district/landmark labels were ~10px in big cities; they now scale with world span; __cityApi.labelInfo() exposed for debugging

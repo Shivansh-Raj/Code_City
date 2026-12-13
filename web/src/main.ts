@@ -272,7 +272,7 @@ function buildCity(graph: Graph, layout: Layout) {
     districtGroup.add(archive);
     for (const [id, e] of districts) {
       if (e.depth > 1) continue;
-      const hgt = Math.min(e.depth === 0 ? 5 : 3, Math.max(0, e.rect.w * (e.depth === 0 ? 0.11 : 0.09)));
+      const hgt = Math.min(e.depth === 0 ? Math.max(5, span * 0.03) : Math.max(3, span * 0.02), Math.max(0, e.rect.w * (e.depth === 0 ? 0.11 : 0.09))); // big cities get bigger labels so they stay legible from the overview camera
       if (hgt < 1.1) continue;
       const col = new THREE.Color(colors.get(id.split("/")[0]) ?? "#94a3b8").lerp(new THREE.Color("#ffffff"), 0.4).getStyle();
       label(id.split("/").pop()!, e.rect.x + e.rect.w / 2, e.rect.z + e.rect.d / 2, hgt, col, maxH(id));
@@ -284,7 +284,7 @@ function buildCity(graph: Graph, layout: Layout) {
       for (const n of [...prod].filter((x) => x.risk && x.risk.score >= 35).sort((a, b) => b.risk!.score - a.risk!.score).slice(0, 3)) picks.add(n.id);
       for (const n of [...prod].sort((a, b) => (b.metrics.fanIn ?? 0) - (a.metrics.fanIn ?? 0)).slice(0, 2)) if ((n.metrics.fanIn ?? 0) >= 5) picks.add(n.id);
       const entry = (graph.meta.api ?? []).find((a) => a.dir === "in" && a.kind === "http" && layout.entries[a.file]?.kind === "building"); if (entry) picks.add(entry.file);
-      for (const id of picks) { const e = layout.entries[id]; label(id.split("/").pop()!, e.rect.x + e.rect.w / 2, e.rect.z + e.rect.d / 2, 1.6, "#e2e8f0", heightOf(e) + 0.5); }
+      for (const id of picks) { const e = layout.entries[id]; label(id.split("/").pop()!, e.rect.x + e.rect.w / 2, e.rect.z + e.rect.d / 2, Math.max(1.6, span * 0.012), "#e2e8f0", heightOf(e) + 0.5); }
     }
   };
   rebuildDistricts();
@@ -685,10 +685,10 @@ function buildCity(graph: Graph, layout: Layout) {
         l.userData.keep = hit ? 0 : 1; if (!hit) taken.push(box);
       }
     }
-    for (const l of labels) { const d = l.position.distanceTo(camera.position), s = l.scale.y; l.userData.vis += (l.userData.keep - l.userData.vis) * 0.2; (l.material as THREE.SpriteMaterial).opacity = sm(s * 5, s * 12, d) * (1 - sm(260, 520, d)) * l.userData.vis; } // fade near (too big), far (illegible) and overlapped
+    for (const l of labels) { const d = l.position.distanceTo(camera.position), s = l.scale.y; l.userData.vis += (l.userData.keep - l.userData.vis) * 0.2; (l.material as THREE.SpriteMaterial).opacity = sm(s * 5, s * 12, d) * (1 - sm(Math.max(260, span * 1.4), Math.max(520, span * 2.8), d)) * l.userData.vis; } // fade near (too big), far (illegible) and overlapped
     if (bloomOn) composer.render(); else renderer.render(scene, camera);
   });
-  (window as any).__cityApi = { setColorMode: (m: ColorMode) => ctx.setColorMode(m), camera, controls, bounds: world, focus, select: (id: string | null) => ctx.select(id), go: (id: string) => ctx.go(id), filter: (f: Partial<Filter>) => ctx.setFilter({ ...filter, ...f }), color: (m: ColorMode) => ctx.setColorMode(m), layer: (name: keyof typeof api, v: boolean) => api[name](v),
+  (window as any).__cityApi = { labelInfo: () => labels.map((l) => ({ chars: l.userData.chars, keep: l.userData.keep, vis: +l.userData.vis.toFixed(2), op: +(l.material as THREE.SpriteMaterial).opacity.toFixed(2), h: +l.scale.y.toFixed(2) })), setColorMode: (m: ColorMode) => ctx.setColorMode(m), camera, controls, bounds: world, focus, select: (id: string | null) => ctx.select(id), go: (id: string) => ctx.go(id), filter: (f: Partial<Filter>) => ctx.setFilter({ ...filter, ...f }), color: (m: ColorMode) => ctx.setColorMode(m), layer: (name: keyof typeof api, v: boolean) => api[name](v),
     slot: (id: string) => { const s = slotById.get(id); return s ? { curH: s.curH, tgtH: heightOf(s.e), risk: s.risk, tgtRisk: s.tgtRisk, dying: s.dying, flash: s.flash, rect: s.e.rect } : null; }, liveSeq: () => seq };
   return { stats: layout.stats };
 }

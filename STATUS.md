@@ -60,3 +60,5 @@ Cycle 29 (static export verified with all tabs + landmark labels for riskiest/mo
 Cycle 30 (analysis speed on real JS: 15 s -> 6.7 s) DONE. Cycle 31 = try other node_modules packages (TS, Go-free) for correctness review.
 
 Cycle 31 (dead-name precision on libraries: skip exported + class members) DONE. Cycle 32 = visual review of three.js city.
+
+Cycle 32 (label sizes scale with city span; three.js city reviewed) DONE. Cycle 33 = open.
